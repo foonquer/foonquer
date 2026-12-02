@@ -29,6 +29,9 @@ export type KakaoOverlay = {
   getPosition(): KakaoLatLng;
 };
 
+/** 원 (현장인증 인증 범위) */
+export type KakaoCircle = { setMap(map: KakaoMap | null): void };
+
 /** 지도 이벤트 처리 함수. click은 누른 곳 좌표(latLng)를 준다 (idle은 인자 없음) */
 export type KakaoEventHandler = (event: { latLng: KakaoLatLng }) => void;
 
@@ -44,6 +47,16 @@ export type KakaoMaps = {
     clickable?: boolean;
     zIndex?: number;
   }) => KakaoOverlay;
+  /** radius는 m */
+  Circle: new (options: {
+    center: KakaoLatLng;
+    radius: number;
+    strokeWeight?: number;
+    strokeColor?: string;
+    strokeOpacity?: number;
+    fillColor?: string;
+    fillOpacity?: number;
+  }) => KakaoCircle;
   event: {
     addListener(target: KakaoMap, type: string, handler: KakaoEventHandler): void;
     removeListener(target: KakaoMap, type: string, handler: KakaoEventHandler): void;

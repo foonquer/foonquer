@@ -21,6 +21,7 @@ import { boundsAround, metersBetween } from '../../lib/geo';
 import { type Coords, getPreciseCoords } from '../../lib/geolocation';
 import { pendingOnSite } from '../../lib/pendingOnSite';
 import { useAsync } from '../../lib/useAsync';
+import { OnSiteMap } from './OnSiteMap';
 import styles from './Visit.module.css';
 
 /** 홈에서 바로 왔을 때 가게를 찾는 반경 (m). 현장인증 범위(서버 ALLOWED_DISTANCE_M)와 같다 */
@@ -475,7 +476,7 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
           <div className={styles.content}>
             {mission(1, `${r.name} 근처인지 확인해요`)}
             {shop(step.check.distanceM)}
-            <NearMap r={r} me={step.check.me} allowedM={step.check.allowedM} />
+            <OnSiteMap r={r} me={step.check.me} allowedM={step.check.allowedM} />
             <div className={styles.status}>
               <p className={styles.statusTitle} data-tone="ok">
                 매장 위치 확인 완료
@@ -646,24 +647,4 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
         </Screen>
       );
   }
-}
-
-/** 매장 반경(인증 범위) 안의 내 위치 그림. 반경 원 지름 120px = allowedM × 2 */
-function NearMap({ r, me, allowedM }: { r: RestaurantDetail; me: Coords; allowedM: number }) {
-  const scale = 60 / allowedM;
-  const dx = (me.lng - r.lng) * 111_320 * Math.cos((r.lat * Math.PI) / 180) * scale;
-  const dy = (r.lat - me.lat) * 110_540 * scale;
-  const clamp = (v: number, max: number) => Math.max(-max, Math.min(max, v));
-  return (
-    <div className={styles.map} aria-hidden="true">
-      <span className={styles.radius} />
-      <span className={styles.shopPin}>{r.name}</span>
-      <span
-        className={styles.me}
-        style={{ left: `calc(50% + ${clamp(dx, 140)}px)`, top: `calc(50% + ${clamp(dy, 80)}px)` }}
-      >
-        내 위치
-      </span>
-    </div>
-  );
 }

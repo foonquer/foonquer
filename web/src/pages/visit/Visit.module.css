@@ -223,6 +223,67 @@
   background: #e08a3c;
 }
 
+/* 카카오 지도 (현장인증 위치 확인) */
+.kakaoMap {
+  height: 190px;
+  border-radius: 20px;
+  background: #e6eee1;
+  overflow: hidden;
+}
+
+.kakaoShop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.kakaoShopName {
+  max-width: 140px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--mk-white);
+  box-shadow: 0 1px 4px rgba(33, 61, 41, 0.18);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--mk-forest);
+}
+
+.kakaoShopPin {
+  display: block;
+  width: 30px;
+  height: 35px;
+}
+
+/* 내 위치: 점의 가운데가 내 자리, 아래에 "내 위치" */
+.kakaoMe {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mk-ink);
+  text-shadow:
+    0 0 3px var(--mk-white),
+    0 0 3px var(--mk-white);
+  transform: translateY(-9px);
+}
+
+.kakaoMe::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--mk-white);
+  border-radius: 50%;
+  background: #e08a3c;
+  box-shadow: 0 0 0 5px rgba(224, 138, 60, 0.25);
+}
+
 .status {
   display: flex;
   flex-direction: column;
