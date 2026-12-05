@@ -223,6 +223,15 @@
   background: #e08a3c;
 }
 
+/* 카카오 지도를 못 불러와 그림 지도로 보일 때 */
+.mapNotice {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 10px;
+  color: var(--mk-subtle);
+}
+
 /* 카카오 지도 (현장인증 위치 확인) */
 .kakaoMap {
   height: 190px;

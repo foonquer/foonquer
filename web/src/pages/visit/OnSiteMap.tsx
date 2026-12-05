@@ -123,6 +123,9 @@ function DrawnMap({ r, me, allowedM }: Props) {
       >
         내 위치
       </span>
+      {KAKAO_MAP_KEY && (
+        <span className={styles.mapNotice}>카카오 지도를 불러오지 못해 그림으로 보여 드려요</span>
+      )}
     </div>
   );
 }
