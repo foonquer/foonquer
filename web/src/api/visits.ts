@@ -38,6 +38,10 @@ export const checkLocation = (body: {
     distanceM: number;
     allowedM: number;
     expiresAt: string;
+    /** 이 시각부터 음식 사진 인증 (위치 확인 + 대기 시간, 기본 10분) */
+    photoAvailableAt: string;
+    /** 서버 기준 지금 남은 초 (앱 타이머는 이 값으로 센다) */
+    stayRemainingSec: number;
   }>('/visit-verifications/location-checks', body);
 
 /** VISIT-02 현장 사진 인증 */
@@ -83,7 +87,14 @@ export type Verification = {
     businessNoMatched: boolean | null;
     items: { menuName: string; quantity: number | null; price: number | null }[];
   } | null;
-  onSite: { distanceM: number | null; allowedM: number; checkedAt: string | null } | null;
+  onSite: {
+    distanceM: number | null;
+    allowedM: number;
+    checkedAt: string | null;
+    /** 음식 사진 인증이 열리는 시각·서버 기준 남은 초 (옛 서버 응답에는 없을 수 있다) */
+    photoAvailableAt?: string | null;
+    stayRemainingSec?: number;
+  } | null;
   receiptImageUrl: string | null;
   sitePhotoUrl: string | null;
   isLocal: boolean;

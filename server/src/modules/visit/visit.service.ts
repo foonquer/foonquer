@@ -4,6 +4,7 @@ import { AppError } from '../../common/errors/app-error';
 import { distanceBetween } from '../../common/geo';
 import { findCurrentSeason } from '../../common/season';
 import { addSeconds, kstStartOfToday, toKstIso, toKstIsoOrNull } from '../../common/time';
+import { env } from '../../config/env';
 import { Prisma } from '../../generated/prisma/client';
 import { prisma } from '../../lib/prisma';
 import { createReadUrl } from '../../lib/storage';
@@ -25,6 +26,25 @@ import { FAIL_MESSAGES, VisitError } from './visit.errors';
 export const ALLOWED_DISTANCE_M = 100;
 /** 위치 확인 뒤 음식 사진을 올릴 수 있는 시간 (초). 가게에 도착해 확인하고 다 먹은 뒤 올릴 수 있게 2시간 */
 export const LOCATION_CHECK_TTL_SEC = 2 * 60 * 60;
+/** 위치 확인 시각부터 음식 사진 인증이 열리는 시각과 지금 남은 초 (대기 시간은 ONSITE_MIN_STAY_SEC) */
+function stayOf(checkinAt: Date, now: Date) {
+  const photoAvailableAt = addSeconds(checkinAt, env.ONSITE_MIN_STAY_SEC);
+  return {
+    photoAvailableAt,
+    stayRemainingSec: Math.max(0, Math.ceil((photoAvailableAt.getTime() - now.getTime()) / 1000)),
+  };
+}
+
+/** 응답용: photoAvailableAt(KST)·stayRemainingSec. 위치 확인 전이면 null·0 */
+function stayView(checkinAt: Date | null, now: Date) {
+  if (!checkinAt) return { photoAvailableAt: null, stayRemainingSec: 0 };
+  const stay = stayOf(checkinAt, now);
+  return {
+    photoAvailableAt: toKstIso(stay.photoAvailableAt),
+    stayRemainingSec: stay.stayRemainingSec,
+  };
+}
+
 /** 사진 EXIF 위치가 가게에서 이보다 멀면 다른 곳 사진으로 본다 (m) */
 const PHOTO_DISTANCE_LIMIT_M = 300;
 /** 사진 EXIF 촬영 시각이 위치 확인보다 이만큼 이전이면 오래된 사진으로 본다 (시간) */
@@ -169,6 +189,8 @@ export async function checkLocation(userId: bigint, body: LocationCheckBody, now
     distanceM,
     allowedM: ALLOWED_DISTANCE_M,
     expiresAt: toKstIso(addSeconds(now, LOCATION_CHECK_TTL_SEC)),
+    // 식사 시간: 이 시각부터 음식 사진 인증 (앱은 남은 초로 타이머를 센다)
+    ...stayView(now, now),
   };
 }
 
@@ -191,6 +213,16 @@ export async function completeOnSite(
   }
   if (addSeconds(visit.checkinAt, LOCATION_CHECK_TTL_SEC) < now) {
     throw new AppError(VisitError.LOCATION_CHECK_EXPIRED);
+  }
+  // 위치만 찍고 바로 인증하지 못하게: 위치 확인 뒤 대기 시간(기본 10분)이 지나야 한다
+  const stay = stayOf(visit.checkinAt, now);
+  if (stay.stayRemainingSec > 0) {
+    const minutes = Math.ceil(stay.stayRemainingSec / 60);
+    throw new AppError(
+      VisitError.ONSITE_STAY_TOO_SHORT,
+      `식사 후 ${minutes}분 뒤에 인증할 수 있어요.`,
+      { photoAvailableAt: toKstIso(stay.photoAvailableAt), remainingSec: stay.stayRemainingSec },
+    );
   }
   const restaurant = await findOpenRestaurant(Number(visit.restaurantId));
   await assertCanVerify(userId, restaurant.id, now, visit.id);
@@ -705,6 +737,7 @@ export async function getVerification(
             distanceM: visit.checkinDistanceM,
             allowedM: ALLOWED_DISTANCE_M,
             checkedAt: toKstIsoOrNull(visit.checkinAt),
+            ...stayView(visit.checkinAt, now),
           }
         : null,
     receiptImageUrl,

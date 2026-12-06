@@ -21,6 +21,7 @@ import { boundsAround, metersBetween } from '../../lib/geo';
 import { type Coords, getPreciseCoords } from '../../lib/geolocation';
 import { pendingOnSite } from '../../lib/pendingOnSite';
 import { useAsync } from '../../lib/useAsync';
+import { mmss, useCountdown } from '../../lib/useCountdown';
 import { OnSiteMap } from './OnSiteMap';
 import styles from './Visit.module.css';
 
@@ -40,6 +41,8 @@ type Check = {
   allowedM: number;
   /** 이때까지 사진을 올려야 한다 (KST ISO) */
   expiresAt: string;
+  /** 이때부터 사진 인증 (기기 시계 ms). 서버가 준 남은 초로 계산해 기기 시계가 틀려도 맞는다 */
+  readyAt?: number;
   me: Coords;
 };
 type Photo = { file: File; url: string };
@@ -301,7 +304,7 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
         lng: me.lng,
         accuracyM: me.accuracyM,
       });
-      const checked = { ...result, me };
+      const checked = { ...result, me, readyAt: Date.now() + result.stayRemainingSec * 1000 };
       pendingOnSite.save(r.restaurantId, r.name, checked);
       setStep({ kind: 'near', check: checked });
     } catch (err) {
@@ -328,7 +331,16 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
     let alive = true;
     getVerification(resumed.verificationId).then(
       (v) => {
-        if (!alive || (v.status === 'LOCATION_CHECKED' && !v.isExpired)) return;
+        if (!alive) return;
+        if (v.status === 'LOCATION_CHECKED' && !v.isExpired) {
+          // 앱을 껐다 켜도 처음부터가 아니라 서버의 위치 확인 시각 기준으로 남은 대기 시간
+          const remaining = v.onSite?.stayRemainingSec;
+          if (remaining === undefined) return;
+          const fresh = { ...resumed, readyAt: Date.now() + remaining * 1000 };
+          pendingOnSite.save(r.restaurantId, r.name, fresh);
+          setStep((s) => (s.kind === 'photo' ? { ...s, check: fresh } : s));
+          return;
+        }
         pendingOnSite.clear(resumed.verificationId);
         setStep({ kind: 'start' });
       },
@@ -339,6 +351,8 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
     return () => {
       alive = false;
     };
+    // 가게 이름·id는 처음 그대로
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumed]);
 
   // 근처 가게 고르기에서 왔으면 그때 잰 위치로 바로 확인한다 (StrictMode에서 두 번 부르지 않게 한 번만)
@@ -389,6 +403,14 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
       setBusy(false);
       if (err instanceof ApiError && err.code === 'PHOTO_MISMATCH') {
         return setStep({ kind: 'photo', check: s.check, unclear: true });
+      }
+      // 대기 시간 전: 서버가 준 남은 시간으로 타이머를 다시 맞춘다
+      if (err instanceof ApiError && err.code === 'ONSITE_STAY_TOO_SHORT') {
+        const remaining = (err.data as { remainingSec?: number } | null)?.remainingSec ?? 0;
+        const check = { ...s.check, readyAt: Date.now() + remaining * 1000 };
+        pendingOnSite.save(r.restaurantId, r.name, check);
+        toast(errorMessage(err));
+        return setStep({ kind: 'photo', check });
       }
       toast(errorMessage(err));
       // 위치 확인이 지났거나 이미 처리됐으면 처음부터
@@ -485,6 +507,12 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
                 매장에서 {formatDistance(step.check.distanceM)} · 인증 범위{' '}
                 {formatDistance(step.check.allowedM)} 이내
               </p>
+              {stayMinutes(step.check) > 0 && (
+                <p className={styles.statusText}>
+                  {stayMinutes(step.check)}분 뒤부터 음식 사진으로 인증할 수 있어요. 식사하고 와
+                  주세요
+                </p>
+              )}
             </div>
           </div>
         </Screen>
@@ -557,16 +585,7 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
                 </p>
               </div>
             )}
-            <label className={styles.picker}>
-              <span aria-hidden="true">＋</span>
-              <span>탭해서 갤러리에서 사진을 골라주세요</span>
-              <input
-                type="file"
-                accept={IMAGE_ACCEPT}
-                hidden
-                onChange={(e) => pickPhoto(step.check, e.target.files)}
-              />
-            </label>
+            <PhotoPicker check={step.check} onPick={(files) => pickPhoto(step.check, files)} />
             <p className={styles.caption}>사진에 담긴 위치와 촬영 시간으로 방문을 확인해요.</p>
           </div>
         </Screen>
@@ -647,4 +666,50 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
         </Screen>
       );
   }
+}
+
+/** 위치 확인 뒤 사진 인증까지 남은 분 (지금 기준, 올림) */
+const stayMinutes = (c: Check) => Math.ceil(Math.max(0, (c.readyAt ?? 0) - Date.now()) / 60_000);
+
+/**
+ * 음식 사진 고르기. 위치 확인 뒤 대기 시간(기본 10분)이 지나기 전에는 남은 시간 타이머를 보여 주고
+ * 고르기를 막는다 (서버도 VISIT-02에서 ONSITE_STAY_TOO_SHORT로 막는다)
+ */
+function PhotoPicker({
+  check,
+  onPick,
+}: {
+  check: Check;
+  onPick: (files: FileList | null) => void;
+}) {
+  const left = useCountdown(check.readyAt ?? 0);
+  const waiting = left > 0;
+  return (
+    <>
+      {waiting && (
+        <div className={styles.stay} role="timer" aria-label="사진 인증까지 남은 시간">
+          <span className={styles.stayTime}>{mmss(left)}</span>
+          <span className={styles.stayText}>
+            식사 후 {Math.ceil(left / 60)}분 뒤에 인증할 수 있어요
+          </span>
+        </div>
+      )}
+      <label className={styles.picker} data-disabled={waiting}>
+        <span aria-hidden="true">＋</span>
+        <span>
+          {waiting
+            ? '남은 시간이 지나면 사진을 고를 수 있어요'
+            : '탭해서 갤러리에서 사진을 골라주세요'}
+        </span>
+        <input
+          type="file"
+          accept={IMAGE_ACCEPT}
+          hidden
+          disabled={waiting}
+          aria-label="음식 사진 고르기"
+          onChange={(e) => onPick(e.target.files)}
+        />
+      </label>
+    </>
+  );
 }

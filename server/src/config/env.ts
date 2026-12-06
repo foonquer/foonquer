@@ -57,6 +57,8 @@ const envSchema = z
     CLOVA_OCR_SECRET: blankAsUndefined(z.string().optional()),
     /** Gemini API 키 (리뷰 글 AI 분석, 주기 작업 review-ai). 비우면 분석하지 않는다 */
     GEMINI_API_KEY: blankAsUndefined(z.string().optional()),
+    /** 현장인증: 위치 확인 뒤 이만큼(초) 지나야 음식 사진 인증을 받는다 (식사 시간). 시연·테스트 때 줄인다 */
+    ONSITE_MIN_STAY_SEC: z.coerce.number().int().min(0).default(600),
     /** 리뷰 분석에 쓰는 Gemini 모델 (https://ai.google.dev/gemini-api/docs/models) */
     GEMINI_MODEL: blankAsUndefined(z.string().default('gemini-3.5-flash-lite')),
     /** 프로필·리뷰 사진 공개 주소. 예) https://storage.googleapis.com/버킷 또는 Cloud CDN 도메인 — 비우면 사진 URL을 null로 준다 */

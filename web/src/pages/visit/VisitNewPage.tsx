@@ -19,6 +19,10 @@ export function VisitNewPage() {
   // 위치만 확인해 두고 사진을 아직 안 올린 현장인증이 있으면 이어서 하기
   const [pending] = useState(() => pendingOnSite.get());
   const until = formatTime(pending?.check.expiresAt);
+  // 아직 대기 시간이면 몇 분 뒤에 사진을 올릴 수 있는지
+  const [waitMin] = useState(() =>
+    Math.ceil(Math.max(0, (pending?.check.readyAt ?? 0) - Date.now()) / 60_000),
+  );
 
   return (
     <Screen>
@@ -35,7 +39,10 @@ export function VisitNewPage() {
             <span>
               <span className={styles.resumeTitle}>{pending.restaurantName} 이어서 인증하기</span>
               <span className={styles.resumeText}>
-                위치 확인 완료 · {until ? `${until}까지 ` : ''}음식 사진만 올리면 돼요
+                위치 확인 완료 ·{' '}
+                {waitMin > 0
+                  ? `${waitMin}분 뒤부터 음식 사진으로 인증할 수 있어요`
+                  : `${until ? `${until}까지 ` : ''}음식 사진만 올리면 돼요`}
               </span>
             </span>
             <span aria-hidden="true">›</span>
