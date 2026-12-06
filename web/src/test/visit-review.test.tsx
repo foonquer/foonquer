@@ -759,6 +759,67 @@ describe('방문 인증', () => {
       expect(JSON.parse(localStorage.getItem('mk:pending-onsite')!).check.verificationId).toBe(41);
     });
 
+    it('위치 확인 뒤 10분 동안은 타이머만 보이고 사진을 못 고르며, 다시 열면 서버 기준 남은 시간', async () => {
+      const server = mockApi({
+        ...onSiteApi(kstAfter(120)),
+        'POST /visit-verifications/location-checks': ok({
+          verificationId: 40,
+          restaurantId: 7,
+          distanceM: 42,
+          allowedM: 100,
+          expiresAt: kstAfter(120),
+          photoAvailableAt: kstAfter(10),
+          stayRemainingSec: 600,
+        }),
+        // 앱을 껐다 켜 다시 열면: 서버의 위치 확인 시각 기준 3분 남음
+        'GET /visit-verifications/:id': ok(
+          verification({
+            verificationId: 40,
+            status: 'LOCATION_CHECKED',
+            isExpired: false,
+            onSite: {
+              distanceM: 42,
+              allowedM: 100,
+              checkedAt: null,
+              photoAvailableAt: kstAfter(3),
+              stayRemainingSec: 180,
+            },
+          }),
+        ),
+      });
+      const { router } = renderRoute('/visits/new/on-site?restaurantId=7');
+      fireEvent.click(await screen.findByRole('button', { name: '위치 권한 허용하기' }));
+      expect(
+        await screen.findByText(/10분 뒤부터 음식 사진으로 인증할 수 있어요/),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: '위치 확인하고 다음으로' }));
+
+      const timer = screen.getByRole('timer', { name: '사진 인증까지 남은 시간' });
+      expect(timer).toHaveTextContent('10:00');
+      expect(timer).toHaveTextContent('식사 후 10분 뒤에 인증할 수 있어요');
+      expect(screen.getByLabelText('음식 사진 고르기')).toBeDisabled();
+
+      // 나갔다 오면 처음(10:00)부터가 아니라 서버가 준 남은 시간
+      await act(() => router.navigate('/visits/new'));
+      expect(await screen.findByRole('link', { name: /새맛집 이어서 인증하기/ })).toHaveTextContent(
+        /분 뒤부터 음식 사진으로 인증할 수 있어요/,
+      );
+      await act(() => router.navigate('/visits/new/on-site?restaurantId=7'));
+      await waitFor(() =>
+        expect(screen.getByRole('timer', { name: '사진 인증까지 남은 시간' })).toHaveTextContent(
+          '03:00',
+        ),
+      );
+      expect(server.calls('GET /visit-verifications/:id')).toHaveLength(1);
+
+      // 시간이 지나면 고를 수 있다
+      vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 181_000);
+      await waitFor(() => expect(screen.getByLabelText('음식 사진 고르기')).not.toBeDisabled(), {
+        timeout: 2500,
+      });
+      expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+    });
+
     it('2시간이 지난 위치 확인은 잊고 처음부터 한다', async () => {
       mockApi(onSiteApi(kstAfter(-1)));
       const { router } = renderRoute('/visits/new/on-site?restaurantId=7');

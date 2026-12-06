@@ -13,6 +13,8 @@ const testEnv = {
   API_BASE_URL: 'http://localhost:3000',
   KAKAO_REST_API_KEY: 'test-kakao-rest-key',
   IMAGE_BASE_URL: 'https://images.test',
+  // 현장인증 대기 시간: 기본은 바로 인증 (대기 시간 테스트에서만 env를 바꿔 본다)
+  ONSITE_MIN_STAY_SEC: '0',
 };
 
 // global-setup.ts(DB 준비)도 같은 값을 쓰도록 이 프로세스에도 넣는다. server/.env보다 우선한다.

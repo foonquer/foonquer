@@ -498,7 +498,8 @@ model SearchHistory {
   @@map("search_history")
 }
 
-/// 현장 인증은 체류 시간 확인 없이 위치 확인 1번 + 갤러리 음식 사진 1장으로 끝난다 (2026-10-02)
+/// 현장 인증은 위치 확인 1번 + 갤러리 음식 사진 1장. 사진은 위치 확인(checkin_at) 뒤 대기 시간(ONSITE_MIN_STAY_SEC, 기본 10분)이 지나고 2시간 안에만 받는다
+/// (2026-10-02 멘토링 때 뺐던 체류 확인을 2026-12-07에 다시 넣음. 10분 뒤 위치를 다시 확인하지는 않는다)
 model Visit {
   id                BigInt             @id @default(autoincrement())
   userId            BigInt             @map("user_id")
@@ -537,7 +538,7 @@ model Visit {
   checkinAccuracy   Int?               @map("checkin_accuracy") @db.SmallInt
   /// 가게까지 거리 (m) — 100m 이내면 통과 ("매장에서 42m · 인증 범위 100m 이내")
   checkinDistanceM  Int?               @map("checkin_distance_m") @db.SmallInt
-  /// 위치 확인 시각
+  /// 위치 확인 시각 — 음식 사진 인증은 이 시각 + 대기 시간(기본 10분)부터 + 2시간까지
   checkinAt         DateTime?          @map("checkin_at")
   /// 현장 인증: 갤러리에서 고른 음식 사진 스토리지 key (앱 안에서 직접 찍지 않는다)
   sitePhotoKey      String?            @map("site_photo_key") @db.VarChar(255)

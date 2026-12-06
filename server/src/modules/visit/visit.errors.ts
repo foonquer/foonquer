@@ -27,6 +27,11 @@ export const VisitError = defineErrors({
     code: 'LOCATION_CHECK_EXPIRED',
     message: '위치 확인 후 2시간이 지났어요. 위치를 다시 확인해 주세요.',
   },
+  ONSITE_STAY_TOO_SHORT: {
+    status: 409,
+    code: 'ONSITE_STAY_TOO_SHORT',
+    message: '식사 후에 인증할 수 있어요. 남은 시간이 지나면 다시 올려 주세요.',
+  },
   INVALID_VISIT_STATE: {
     status: 409,
     code: 'INVALID_VISIT_STATE',

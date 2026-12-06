@@ -339,6 +339,34 @@
   cursor: pointer;
 }
 
+.picker[data-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 사진 인증까지 남은 시간 (위치 확인 뒤 대기 시간) */
+.stay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--mk-white);
+}
+
+.stayTime {
+  font-size: 32px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--mk-forest);
+}
+
+.stayText {
+  font-size: 13px;
+  color: var(--mk-muted);
+}
+
 .picker span:first-child {
   font-size: 34px;
   color: var(--mk-green);

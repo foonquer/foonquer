@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
+import { env } from '../../src/config/env';
 import { prisma } from '../../src/lib/prisma';
 import { readReceipt } from '../../src/modules/visit/receipt-ocr';
 import { flushReceiptChecks } from '../../src/modules/visit/visit.service';
@@ -111,6 +112,56 @@ describe('VISIT-01·02 현장 인증', () => {
     expect(again.status).toBe(409);
     expect(again.body.code).toBe('VISIT_PENDING_RATING');
     expect(again.body.data.verificationId).toBe(id);
+  });
+
+  it('위치 확인 뒤 대기 시간(ONSITE_MIN_STAY_SEC) 전에는 409 ONSITE_STAY_TOO_SHORT와 남은 시간, 지나면 인증', async () => {
+    const before = env.ONSITE_MIN_STAY_SEC;
+    env.ONSITE_MIN_STAY_SEC = 600;
+    try {
+      const { me, restaurant, lat, lng } = await setup();
+      const check = await request(app)
+        .post('/api/v1/visit-verifications/location-checks')
+        .set('Authorization', bearer(me.id))
+        .send({ restaurantId: Number(restaurant.id), lat, lng });
+      expect(check.body.data.stayRemainingSec).toBe(600);
+      const openInMin = (Date.parse(check.body.data.photoAvailableAt) - Date.now()) / 60_000;
+      expect(openInMin).toBeGreaterThan(9.9);
+      expect(openInMin).toBeLessThanOrEqual(10);
+      const id = check.body.data.verificationId as number;
+      const send = () =>
+        request(app)
+          .post(`/api/v1/visit-verifications/${id}/on-site`)
+          .set('Authorization', bearer(me.id))
+          .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg` });
+
+      // 7분 뒤: 3분 남음 (앱을 다시 열면 VISIT-04로 남은 시간을 다시 받는다)
+      await prisma.visit.update({
+        where: { id: BigInt(id) },
+        data: { checkinAt: new Date(Date.now() - 7 * 60_000) },
+      });
+      const early = await send();
+      expect(early.status).toBe(409);
+      expect(early.body.code).toBe('ONSITE_STAY_TOO_SHORT');
+      expect(early.body.message).toBe('식사 후 3분 뒤에 인증할 수 있어요.');
+      expect(early.body.data.remainingSec).toBeGreaterThan(170);
+      expect(early.body.data.remainingSec).toBeLessThanOrEqual(180);
+      const status = await request(app)
+        .get(`/api/v1/visit-verifications/${id}`)
+        .set('Authorization', bearer(me.id));
+      expect(status.body.data.onSite.stayRemainingSec).toBeLessThanOrEqual(180);
+      expect(status.body.data.onSite.photoAvailableAt).toBe(early.body.data.photoAvailableAt);
+
+      // 10분이 지나면 인증 (2시간 안)
+      await prisma.visit.update({
+        where: { id: BigInt(id) },
+        data: { checkinAt: new Date(Date.now() - 11 * 60_000) },
+      });
+      const ok = await send();
+      expect(ok.status).toBe(200);
+      expect(ok.body.data.status).toBe('VERIFIED');
+    } finally {
+      env.ONSITE_MIN_STAY_SEC = before;
+    }
   });
 
   it('100m 밖이면 422 VISIT_TOO_FAR, 사진 위치가 300m 넘게 다르면 422 PHOTO_MISMATCH, 2시간 지나면 409', async () => {

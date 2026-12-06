@@ -345,6 +345,7 @@ pnpm -C server db:migrate                                       # 적용
 | `CLOVA_OCR_URL` · `CLOVA_OCR_SECRET` | 네이버 CLOVA OCR 영수증 특화 모델 주소·Secret Key(VISIT-03). 비우면 영수증 인증이 `UNREADABLE`로 실패한다 | 비워 둔다 |
 | `GEMINI_API_KEY` | Gemini API 키 (주기 작업 `review-ai`의 리뷰 글 분석). 비우면 분석하지 않는다 | 비워 둔다 |
 | `GEMINI_MODEL` | 리뷰 분석 모델 | `gemini-3.5-flash-lite` |
+| `ONSITE_MIN_STAY_SEC` | 현장인증 대기 시간(초). 위치 확인 뒤 이만큼 지나야 음식 사진 인증을 받는다(VISIT-02 `ONSITE_STAY_TOO_SHORT`). 위치 확인 후 2시간 안 규칙은 그대로 | `600` (시연 때 짧게) |
 | `API_BASE_URL` | 이 API 서버의 바깥 주소. 카카오 로그인 redirect_uri를 만든다 | `http://localhost:3000` |
 | `DATA_GO_KR_SERVICE_KEY` | 공공데이터포털 일반 인증키 (상가(상권)정보 API, 주기 작업 `store-import`). Decoding 키를 넣는다(Encoding 키를 넣어도 서버가 풀어서 쓴다) | 공공데이터포털 > 마이페이지 |
 | `KAKAO_REST_API_KEY` | 카카오 REST API 키 (카카오 로그인 client_id, 카카오 로컬 API) | 카카오 개발자 콘솔 |
