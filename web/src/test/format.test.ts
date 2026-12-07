@@ -33,7 +33,7 @@ describe('별점이 없을 때 문구 (noRatingText)', () => {
 describe('가게 맛 별점의 점수대 (scoreBand)', () => {
   it('맛 기준표와 같은 0.5점 구간으로 보여 준다 (3.6 → 3.5점대)', () => {
     expect(scoreBand(3.6)).toBe('3.5점대');
-    expect(tasteCriterion(3.6).text).toBe('근처에 있다면 다시 먹고 싶은 맛');
+    expect(tasteCriterion(3.6).text).toBe('근처에 있으면 자주 갈 곳');
     expect(scoreBand(4.4)).toBe('4.0점대');
     expect(scoreBand(4.5)).toBe('4.5점대');
     expect(scoreBand(3.0)).toBe('3.0점대');

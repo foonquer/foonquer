@@ -11,8 +11,8 @@ import { Prisma } from '../../generated/prisma/client';
 //   동네 평균      m — 동 → 구 → 서울 평균을 PRIOR_BLEND개 기준으로 섞는다, 계산하는 가게의 리뷰는 뺀다 (priorMeanOf)
 //   가게 별점      R = (C × m + Σ(w × r)) / (C + Σw), w = score_weight × d
 
-/** 맛 별점 3.0 이상이면 다시 먹을 의향 (피그마 3-2 "3.0↑ 다시 먹을 의향 · 2.5↓ 재방문 의사 없음") */
-export const REVISIT_INTENT_MIN_SCORE = 3;
+/** 맛 별점 2.5 이상이면 다시 갈 의향 (별점 기준표 "2.5↑ 다시 갈 의향 · 2.0↓ 식당의 문제", 2026-12-07) */
+export const REVISIT_INTENT_MIN_SCORE = 2.5;
 
 export interface RatingParams {
   PRIOR_WEIGHT: number;

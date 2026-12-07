@@ -174,7 +174,7 @@ export const getRestaurantReviews = (
     sort?: RestaurantReviewSort;
     photoOnly?: boolean;
     localOnly?: boolean;
-    /** 재방문 의사 있음 (맛 별점 3.0 이상) */
+    /** 재방문 의사 있음 (맛 별점 2.5 이상) */
     revisitOnly?: boolean;
     page?: number;
     size?: number;
