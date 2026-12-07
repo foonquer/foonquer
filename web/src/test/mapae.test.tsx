@@ -107,9 +107,8 @@ describe('음식점 상세의 마패 입구', () => {
     mockApi({ 'GET /restaurants/:id': ok(detail({ hasMapae: true, mapaeReportCount: 2 })) });
     renderRoute('/restaurants/4');
     const mapae = await screen.findByRole('region', { name: '마패' });
-    expect(mapae).toHaveTextContent(
-      '리뷰 이벤트 제보가 확인된 가게예요 · 방문자 사진 제보 2건 · 위치 확인 완료',
-    );
+    expect(within(mapae).getByText('리뷰 이벤트 제보가 확인된 가게예요')).toBeInTheDocument();
+    expect(within(mapae).getByText('방문자 사진 제보 2건 · 위치 확인 완료')).toBeInTheDocument();
     expect(within(mapae).getByRole('link', { name: '사장님이신가요? 이의제기 ›' })).toHaveAttribute(
       'href',
       '/restaurants/4/mapae-objection',

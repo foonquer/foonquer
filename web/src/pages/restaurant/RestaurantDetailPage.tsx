@@ -225,10 +225,14 @@ function Detail({
               마패
             </span>
             <div className={styles.mapaeText}>
-              <p className={styles.mapaeTitle}>리뷰 이벤트를 하는 가게입니다</p>
+              <p className={styles.mapaeTitle}>
+                {r.mapaeReportCount
+                  ? '리뷰 이벤트 제보가 확인된 가게예요'
+                  : '리뷰 이벤트를 하는 가게입니다'}
+              </p>
               <p className={styles.mapaeSub}>
                 {r.mapaeReportCount
-                  ? `리뷰 이벤트 제보가 확인된 가게예요 · 방문자 사진 제보 ${r.mapaeReportCount}건 · 위치 확인 완료`
+                  ? `방문자 사진 제보 ${r.mapaeReportCount}건 · 위치 확인 완료`
                   : '뒷광고 또는 리뷰 이벤트가 확인된 가게예요'}
               </p>
               <Link
