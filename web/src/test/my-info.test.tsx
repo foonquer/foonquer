@@ -322,3 +322,39 @@ describe('설정 (AUTH-11)', () => {
     expect(screen.queryByText('비밀번호 변경')).not.toBeInTheDocument();
   });
 });
+
+describe('추천 설문 (USER-11·12)', () => {
+  it('좋아하는 음식과 맛집 스타일을 바꿔 저장한다', async () => {
+    const server = mockApi({
+      'GET /users/me/reco-survey': ok({
+        preferredCategories: [{ categoryId: 1, categoryName: '한식' }],
+        explorePref: 'BOTH',
+        distancePref: 'DONG',
+      }),
+      'PUT /users/me/reco-survey': ok(
+        { preferredCategories: [], explorePref: 'FAMILIAR', distancePref: 'GU' },
+        '추천 설문을 저장했어요. 다음 추천부터 반영돼요.',
+      ),
+    });
+    renderRoute('/me/reco-survey');
+    const save = await screen.findByRole('button', { name: '저장하기' });
+    expect(save).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: '한식' })).toHaveAttribute('aria-checked', 'true');
+
+    // 음식을 다 빼면 저장할 수 없다
+    fireEvent.click(screen.getByRole('checkbox', { name: '한식' }));
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: '고깃집' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: '중식' }));
+    fireEvent.click(screen.getByRole('radio', { name: '가던 곳' }));
+    fireEvent.click(screen.getByRole('radio', { name: '구 전체' }));
+    fireEvent.click(save);
+
+    await waitFor(() => expect(server.calls('PUT /users/me/reco-survey')).toHaveLength(1));
+    expect(server.calls('PUT /users/me/reco-survey')[0].body).toEqual({
+      preferredCategoryIds: [2, 6], // 칩 순서대로
+      explorePref: 'FAMILIAR',
+      distancePref: 'GU',
+    });
+  });
+});

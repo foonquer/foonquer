@@ -71,6 +71,10 @@ export const completeProfile = (body: {
   preferredCategoryIds: number[];
   /** S-05-2 중요하게 보는 것 (안 보내면 모두 보통) */
   tasteWeights?: TasteWeights;
+  /** S-05-3 새로운 곳 vs 가던 곳 (안 보내면 반반) */
+  explorePref?: ExplorePref;
+  /** S-05-3 얼마나 멀리까지 (안 보내면 동네 안) */
+  distancePref?: DistancePref;
 }) =>
   api.post<{
     nextAction: 'HOME';
@@ -194,6 +198,26 @@ export const getTasteWeights = () => api.get<TasteWeightsView>('/users/me/taste-
 /** USER-10 내 취향 저장 (다섯 항목을 한 번에) */
 export const saveTasteWeights = (weights: TasteWeights) =>
   api.call<TasteWeightsView>('PUT', '/users/me/taste-weights', { body: weights });
+
+/** 추천 설문 (2026-12-07): 새로운 곳 vs 가던 곳, 얼마나 멀리까지 */
+export type ExplorePref = 'NEW' | 'BOTH' | 'FAMILIAR';
+export type DistancePref = 'WALK' | 'DONG' | 'GU';
+
+export type RecoSurvey = {
+  preferredCategories: { categoryId: number; categoryName: string }[];
+  explorePref: ExplorePref;
+  distancePref: DistancePref;
+};
+
+/** USER-11 추천 설문 조회 */
+export const getRecoSurvey = () => api.get<RecoSurvey>('/users/me/reco-survey');
+
+/** USER-12 추천 설문 저장 (좋아하는 음식까지 한 번에) */
+export const saveRecoSurvey = (body: {
+  preferredCategoryIds: number[];
+  explorePref: ExplorePref;
+  distancePref: DistancePref;
+}) => api.call<RecoSurvey>('PUT', '/users/me/reco-survey', { body });
 
 /** USER-08 내 정보 메인 요약 (시즌 기록·메뉴 숫자) */
 export type MySummary = {

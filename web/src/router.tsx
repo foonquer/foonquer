@@ -26,6 +26,7 @@ import { ShopPage } from './pages/mukkaebi/ShopPage';
 import { MukjjangCardPage } from './pages/me/MukjjangCardPage';
 import { SeasonsPage } from './pages/me/SeasonsPage';
 import { SettingsPage } from './pages/me/SettingsPage';
+import { RecoSurveyPage } from './pages/me/RecoSurveyPage';
 import { TasteWeightsPage } from './pages/me/TasteWeightsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RankingPage } from './pages/ranking/RankingPage';
@@ -126,6 +127,7 @@ export const routes: RouteObject[] = [
           { path: '/me/regions', element: <LocalRegionsPage /> },
           { path: '/me/regions/add', element: <AddLocalRegionPage /> },
           { path: '/me/taste', element: <TasteWeightsPage /> },
+          { path: '/me/reco-survey', element: <RecoSurveyPage /> },
           { path: '/me/quests', element: <QuestRecordsPage /> },
           { path: '/me/quests/:weekId', element: <QuestWeekPage /> },
           { path: '/quests/:questId', element: <QuestDetailPage /> },

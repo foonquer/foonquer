@@ -189,6 +189,41 @@ describe('QUEST-01 이번 주 퀘스트', () => {
   });
 });
 
+describe('추천 설문으로 시작하는 퀘스트', () => {
+  it('가입 직후(기록 없음)에는 동네 새 가게를 설문에서 고른 음식 가게로 준다', async () => {
+    const { me } = await member();
+    await prisma.memberPreferredCategory.create({ data: { userId: me.id, categoryId: 6 } });
+    for (let i = 0; i < 4; i += 1) await createRestaurant({ name: `한식${i}`, categoryId: 1 });
+    await createRestaurant({ name: '고깃집', categoryId: 6 });
+
+    const quests = (await api(me.id).get('/quests/current')).body.data.quests;
+    const explore = quests.find((q: { type: string }) => q.type === 'LOCAL_PICK');
+    expect(explore.restaurant.name).toBe('고깃집');
+    expect(explore.reasons).toContain('좋아하는 고깃집 가게예요');
+  });
+
+  it('새로운 곳을 좋아하면 메뉴 넓히기를, 가던 곳을 좋아하면 내 기준 맛집을 먼저 고른다', async () => {
+    // 최근 한 달 한식만(메뉴 넓히기 조건) + 청결 아주 중요(내 기준 맛집 조건)
+    const setup = async (explorePref: string) => {
+      const { me } = await member({ weightCleanliness: 3, explorePref });
+      const korean = await createRestaurant({ name: `${explorePref}단골`, categoryId: 1 });
+      for (let i = 0; i < 3; i += 1) await pastVisit(me.id, korean.id, i + 1);
+      return me;
+    };
+    await rated('청결한식', { taste: 4.0, cleanliness: 4.9, categoryId: 1 });
+    await rated('중식집', { taste: 4.5, cleanliness: 4.0, categoryId: 2 });
+
+    const explorer = await setup('N');
+    const homebody = await setup('F');
+    const typeOf = async (userId: bigint) =>
+      (await api(userId).get('/quests/current')).body.data.quests.find(
+        (q: { level: string }) => q.level === 'EXPLORE',
+      ).type;
+    expect(await typeOf(explorer.id)).toBe('WIDEN_MENU');
+    expect(await typeOf(homebody.id)).toBe('MY_STANDARD');
+  });
+});
+
 describe('퀘스트 완료 (REVIEW-01 방문 인증 + 맛 별점)', () => {
   it('퀘스트 가게를 정복하면 완료·포인트, 이번 주 모두 깨면 주간 상자와 보너스 퀘스트, 기록에 남는다', async () => {
     const season = await createActiveSeason(3);

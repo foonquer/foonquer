@@ -53,6 +53,10 @@ model Member {
   weightPortion           Int                       @default(1) @map("weight_portion") @db.TinyInt
   weightService           Int                       @default(1) @map("weight_service") @db.TinyInt
   weightPrice             Int                       @default(1) @map("weight_price") @db.TinyInt
+  /// 추천 설문 "새로운 곳 vs 가던 곳" (2026-12-07) — N 새로운 곳 / B 반반 / F 가던 곳. 방문 기록이 쌓이면 실제 새 가게 비율과 섞는다(설문 = 방문 5번)
+  explorePref             String                    @default("B") @map("explore_pref") @db.Char(1)
+  /// 추천 설문 "얼마나 멀리까지" (2026-12-07) — W 걸어서 10분(0.8km) / D 동네 안(1.5km) / G 구 전체(4km). 방문 기록이 쌓이면 실제 다닌 거리와 섞는다
+  distancePref            String                    @default("D") @map("distance_pref") @db.Char(1)
   /// 맞춤 퀘스트 받기 (피그마 12. 설정 "맞춤 퀘스트") — 끄면 홈 퀘스트 아이콘이 사라지고 새 퀘스트를 받지 않는다
   questEnabled            Boolean                   @default(true) @map("quest_enabled")
   /// 방문 기록으로 맞춤 추천 — 끄면 퀘스트가 내 기록 대신 동네 인기순 일반 추천으로 바뀐다. 기록은 다른 사람에게 안 보인다

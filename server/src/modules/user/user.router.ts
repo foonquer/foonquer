@@ -14,6 +14,7 @@ import {
   removeProfileImage,
 } from './profile-image.service';
 import { getSettings, updateNotificationSettings } from './settings.service';
+import { getRecoSurvey, updateRecoSurvey } from './reco-profile';
 import { getTasteWeights, updateTasteWeights } from './taste-weights';
 import {
   localRegionAddBody,
@@ -24,6 +25,8 @@ import {
   profileImageUploadBody,
   profileSetupBody,
   profileUpdateBody,
+  type RecoSurveyBody,
+  recoSurveyBody,
   type TasteWeightsBody,
   tasteWeightsBody,
   withdrawalBody,
@@ -188,6 +191,24 @@ userRouter.put(
     const { userId } = getAuthUser(req);
     const data = await updateTasteWeights(userId, req.body as TasteWeightsBody);
     ok(res, data, '내 취향을 저장했어요. 내 종합 별점에 바로 반영돼요.');
+  },
+);
+
+// USER-11 추천 설문 조회
+userRouter.get('/me/reco-survey', requireAuth(), async (req, res) => {
+  const { userId } = getAuthUser(req);
+  ok(res, await getRecoSurvey(userId), '추천 설문을 조회했어요.');
+});
+
+// USER-12 추천 설문 저장
+userRouter.put(
+  '/me/reco-survey',
+  requireAuth(),
+  validate({ body: recoSurveyBody }),
+  async (req, res) => {
+    const { userId } = getAuthUser(req);
+    const data = await updateRecoSurvey(userId, req.body as RecoSurveyBody);
+    ok(res, data, '추천 설문을 저장했어요. 다음 추천부터 반영돼요.');
   },
 );
 

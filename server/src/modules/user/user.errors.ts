@@ -27,6 +27,11 @@ export const UserError = defineErrors({
     code: 'PREFERRED_CATEGORY_INVALID',
     message: '좋아하는 음식을 1개 이상 골라 주세요.',
   },
+  INVALID_RECO_SURVEY: {
+    status: 400,
+    code: 'INVALID_RECO_SURVEY',
+    message: '새로운 곳·거리 질문의 답을 골라 주세요.',
+  },
   INVALID_TASTE_WEIGHT: {
     status: 400,
     code: 'INVALID_TASTE_WEIGHT',
