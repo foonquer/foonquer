@@ -34,7 +34,7 @@ const CREW_SELECT = {
   name: true,
   inviteCode: true,
   ownerId: true,
-  sigungu: { select: { id: true, name: true } },
+  sigungu: { select: { id: true, name: true, centerLat: true, centerLng: true } },
   members: {
     where: { status: { in: ['A', 'I'] } },
     orderBy: { joinedAt: 'asc' },
@@ -209,6 +209,11 @@ export async function getCrew(userId: bigint, crewId: bigint, now = new Date()) 
     inviteCode: crew.inviteCode,
     members: memberViews(crew, userId),
     conquestCount: conquests.length,
+    // 모임 지도의 기본 위치 (함께 정복한 곳이 없을 때 모임 동네 구를 보여 준다)
+    sigunguCenter:
+      crew.sigungu.centerLat && crew.sigungu.centerLng
+        ? { lat: crew.sigungu.centerLat.toNumber(), lng: crew.sigungu.centerLng.toNumber() }
+        : null,
     quests: await crewQuestViews(prisma, crewId, quests, weekStart),
     // 모임원에게는 정복한 가게·날짜·맛 별점만 (방문 시각·위치는 보여 주지 않는다)
     conquests: conquests.map((c) => ({

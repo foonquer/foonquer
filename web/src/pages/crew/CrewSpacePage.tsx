@@ -149,9 +149,22 @@ export function CrewSpacePage() {
             모임 지도<small>함께 정복한 곳만 보여요</small>
           </p>
           {data.conquests.length === 0 ? (
-            <p className={styles.panelEmpty}>
-              같은 가게에서 같은 날 2시간 안에 모임원과 인증하면 함께 정복으로 남아요.
-            </p>
+            <>
+              {data.sigunguCenter && (
+                <div className={styles.map}>
+                  <MapView
+                    pins={[]}
+                    selectedId={null}
+                    onPinClick={() => {}}
+                    center={data.sigunguCenter}
+                    onBoundsChange={() => {}}
+                  />
+                </div>
+              )}
+              <p className={styles.panelEmpty}>
+                같은 가게에서 같은 날 2시간 안에 모임원과 인증하면 함께 정복으로 남아요.
+              </p>
+            </>
           ) : (
             <div className={styles.map}>
               <MapView
