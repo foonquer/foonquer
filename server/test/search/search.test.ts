@@ -494,6 +494,34 @@ describe('RECO-01 GET /recommendations', () => {
     expect(picked.body.data.preferredCategories).toEqual([]);
   });
 
+  it('방문 기록이 쌓이면 설문보다 실제로 자주 간 음식 가게를 먼저 보여 준다', async () => {
+    const me = await memberInGayang();
+    await prisma.memberPreferredCategory.create({ data: { userId: me.id, categoryId: 2 } });
+    const korean = await createRestaurant({ name: '한식집', categoryId: 1 });
+    const chinese = await createRestaurant({ name: '중식집', categoryId: 2 });
+    const meat = await createRestaurant({ name: '고깃집', categoryId: 6 });
+    await stat(korean.id, { localVisitCount: 9 });
+    await stat(chinese.id, { localVisitCount: 3 });
+    await stat(meat.id, { localVisitCount: 1 });
+    // 고깃집 6번 (설문 5번보다 많다) → 고깃집 0.55 · 중식 0.45, 둘 다 먼저
+    for (let i = 0; i < 6; i += 1) {
+      const place = await createRestaurant({ name: `고기${i}`, categoryId: 6 });
+      await createVisit(me.id, place.id);
+    }
+
+    const res = await recommend(me.id);
+    expect(res.body.data.preferredCategories).toEqual([
+      { categoryId: 6, categoryName: '고깃집' },
+      { categoryId: 2, categoryName: '중식' },
+    ]);
+    expect(names(res).indexOf('한식집')).toBeGreaterThan(names(res).indexOf('고깃집'));
+
+    // 방문 기록으로 맞춤 추천을 끄면 설문만
+    await prisma.member.update({ where: { id: me.id }, data: { personalizedReco: false } });
+    const plain = await recommend(me.id);
+    expect(plain.body.data.preferredCategories).toEqual([{ categoryId: 2, categoryName: '중식' }]);
+  });
+
   it('페이지가 넘어가도 rank가 이어진다', async () => {
     const me = await memberInGayang();
     for (let i = 0; i < 3; i += 1) {

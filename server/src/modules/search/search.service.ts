@@ -15,6 +15,7 @@ import {
   toRestaurantCard,
 } from '../restaurant/restaurant-card';
 import { RestaurantError, SEARCH_KEYWORD_TOO_LONG } from '../restaurant/restaurant.errors';
+import { loadTopCategories } from '../user/reco-profile';
 import type { RecommendationQuery, RestaurantSearchQuery } from './search.schema';
 import { similarKeywordsOf } from './similar-keywords';
 
@@ -195,22 +196,14 @@ export async function searchRestaurants(userId: bigint, q: RestaurantSearchQuery
 }
 
 /** S-05-1에서 고른 좋아하는 음식 (카테고리 순서) */
-async function loadPreferredCategories(userId: bigint) {
-  const rows = await prisma.memberPreferredCategory.findMany({
-    where: { userId },
-    select: { category: { select: { id: true, name: true } } },
-    orderBy: { category: { sortOrder: 'asc' } },
-  });
-  return rows.map((r) => ({ categoryId: r.category.id, categoryName: r.category.name }));
-}
-
 /**
  * RECO-01 추천 맛집 목록.
- * 카테고리를 고르지 않았으면 좋아하는 음식(S-05-1) 가게를 먼저 보여 준다 (3차 멘토링 개인화).
+ * 카테고리를 고르지 않았으면 좋아하는 음식 가게를 먼저 보여 준다 (3차 멘토링 개인화).
+ * 좋아하는 음식은 추천 설문(S-05-1)으로 시작해 방문 기록이 쌓일수록 기록 쪽으로 옮겨 간다 (user/reco-profile, 선호도 높은 3종류까지).
  */
 export async function getRecommendations(userId: bigint, q: RecommendationQuery) {
   const category = q.categoryId !== undefined ? await requireCategory(q.categoryId) : null;
-  const preferredCategories = await loadPreferredCategories(userId);
+  const preferredCategories = await loadTopCategories(userId);
   const preferredIds = preferredCategories.map((c) => c.categoryId);
   const preferredFirst =
     !category && preferredIds.length > 0

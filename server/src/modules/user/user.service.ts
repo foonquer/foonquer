@@ -8,6 +8,7 @@ import { prisma } from '../../lib/prisma';
 import { requireSeoulDong } from '../region/region.service';
 import { listLocalRegions } from './local-region.service';
 import { assertProfileImage } from './profile-image.service';
+import { distancePrefCode, explorePrefCode, requirePreferredCategories } from './reco-profile';
 import { toWeightColumns } from './taste-weights';
 import { nicknameChangeableAt, nicknameProblem } from './nickname';
 import { UserError } from './user.errors';
@@ -58,17 +59,6 @@ function isUniqueViolation(err: unknown) {
   return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';
 }
 
-/** S-05-1에서 고른 카테고리가 모두 있는지 확인하고 id 순서(= 칩 순서)로 돌려준다 */
-async function requirePreferredCategories(ids: number[]) {
-  const categories = await prisma.category.findMany({
-    where: { id: { in: ids } },
-    select: { id: true, name: true },
-    orderBy: { sortOrder: 'asc' },
-  });
-  if (categories.length !== ids.length) throw new AppError(UserError.PREFERRED_CATEGORY_INVALID);
-  return categories;
-}
-
 /**
  * USER-03 프로필 설정 완료 (S-04 ~ S-06을 한 번에 저장).
  * 회원 상태를 P → A로 바꾸고 좋아하는 음식(S-05-1), 내 동네와 먹깨비(LV.1 알)를 만든다. 한 트랜잭션.
@@ -105,6 +95,8 @@ export async function completeProfile(userId: bigint, body: ProfileSetupBody, no
           gender: body.gender,
           ageGroup: body.ageGroup,
           ...(body.tasteWeights ? toWeightColumns(body.tasteWeights) : {}),
+          ...(body.explorePref ? { explorePref: explorePrefCode(body.explorePref) } : {}),
+          ...(body.distancePref ? { distancePref: distancePrefCode(body.distancePref) } : {}),
           status: MemberStatus.ACTIVE,
         },
       });

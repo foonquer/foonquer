@@ -11,11 +11,12 @@ import {
 import { useToast } from '../../components/Toast';
 import { ApiError, errorMessage } from '../../lib/api';
 import { getSession, setNextAction, subscribeSession } from '../../lib/session';
-import { DEFAULT_TASTE_WEIGHTS } from '../../lib/taste';
+import { DEFAULT_RECO_STYLE, DEFAULT_TASTE_WEIGHTS, type RecoStyle } from '../../lib/taste';
 import { FoodStep } from './FoodStep';
 import { InfoStep } from './InfoStep';
 import { NicknameStep } from './NicknameStep';
 import { RegionStep } from './RegionStep';
+import { StyleStep } from './StyleStep';
 import { TasteStep } from './TasteStep';
 import { WelcomeStep } from './WelcomeStep';
 
@@ -27,10 +28,12 @@ export type ProfileDraft = {
   foods: number[];
   /** S-05-2 중요하게 보는 것 (기본: 모두 보통) */
   taste: TasteWeights;
+  /** S-05-3 새로운 곳 vs 가던 곳 · 얼마나 멀리까지 (기본: 반반 · 동네 안) */
+  style: RecoStyle;
   regions: Dong[];
 };
 
-const STEPS = ['nickname', 'info', 'food', 'taste', 'region'] as const;
+const STEPS = ['nickname', 'info', 'food', 'taste', 'style', 'region'] as const;
 type Step = (typeof STEPS)[number];
 
 type Completed = { welcome: Welcome; draft: ProfileDraft };
@@ -46,7 +49,8 @@ subscribeSession(() => {
 });
 
 /**
- * 프로필 설정 S-04 닉네임 → S-05 성별·나이대 → S-05-1 좋아하는 음식 → S-05-2 중요하게 보는 것 → S-06 내 동네
+ * 프로필 설정 S-04 닉네임 → S-05 성별·나이대 → S-05-1 좋아하는 음식 → S-05-2 중요하게 보는 것
+ * → S-05-3 맛집 스타일 → S-06 내 동네
  * → (USER-03 저장) → S-07 가입 완료.
  * 단계는 주소(?step=)에 남겨 브라우저 뒤로 가기로 이전 단계로 갈 수 있게 한다.
  */
@@ -60,6 +64,7 @@ export function ProfileSetupPage() {
     ageGroup: null,
     foods: [],
     taste: DEFAULT_TASTE_WEIGHTS,
+    style: DEFAULT_RECO_STYLE,
     regions: [],
   });
   const [welcome, setWelcome] = useState<Completed | null>(() => completed);
@@ -73,7 +78,7 @@ export function ProfileSetupPage() {
     s === 'nickname' ||
     (s === 'info' && !!draft.nickname) ||
     (s === 'food' && !!draft.nickname && !!draft.gender && !!draft.ageGroup) ||
-    ((s === 'taste' || s === 'region') &&
+    ((s === 'taste' || s === 'style' || s === 'region') &&
       !!draft.nickname &&
       !!draft.gender &&
       !!draft.ageGroup &&
@@ -92,6 +97,7 @@ export function ProfileSetupPage() {
         localRegionIds: draft.regions.map((r) => r.regionId),
         preferredCategoryIds: draft.foods,
         tasteWeights: draft.taste,
+        ...draft.style,
       });
       // 아직 nextAction을 HOME으로 바꾸지 않는다 (바꾸면 라우트 가드가 바로 홈으로 보낸다).
       // S-07에서 "첫 맛집 찾으러 가기"를 누를 때 바꾼다.
@@ -145,6 +151,14 @@ export function ProfileSetupPage() {
         <TasteStep
           weights={draft.taste}
           onChange={(taste) => update({ taste })}
+          onNext={() => goTo('style')}
+        />
+      );
+    case 'style':
+      return (
+        <StyleStep
+          value={draft.style}
+          onChange={(style) => update({ style })}
           onNext={() => goTo('region')}
         />
       );

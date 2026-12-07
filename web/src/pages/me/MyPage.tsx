@@ -131,6 +131,11 @@ export function MyPage() {
           ]}
         />
 
+        <MenuList
+          label="추천"
+          items={[{ label: '추천 설문 · 좋아하는 음식', to: '/me/reco-survey' }]}
+        />
+
         {me.data?.isAdmin && (
           <MenuList label="운영" items={[{ label: '운영 관리 · 신고·문의 처리', to: '/admin' }]} />
         )}

@@ -61,7 +61,7 @@ function profileApi(extra = {}) {
   });
 }
 
-/** S-04 닉네임 → S-05 성별·나이대 → S-05-1 좋아하는 음식 → S-05-2 중요하게 보는 것까지 채우고 S-06으로 */
+/** S-04 닉네임 → S-05 성별·나이대 → S-05-1 좋아하는 음식 → S-05-2 중요하게 보는 것 → S-05-3 맛집 스타일까지 채우고 S-06으로 */
 async function goToRegionStep() {
   fireEvent.change(screen.getByLabelText('닉네임'), { target: { value: '아기깨비' } });
   await screen.findByText(/사용할 수 있는/, {}, { timeout: 2000 });
@@ -85,6 +85,13 @@ async function goToRegionStep() {
   expect(
     screen.getByText('맛 43% · 청결 15% · 양 14% · 서비스 14% · 가격 14%'),
   ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: '다음' }));
+  // S-05-3 맛집 스타일: 기본은 반반 · 동네 안
+  await screen.findByText('2/3 · 맛집 스타일');
+  expect(screen.getByRole('radio', { name: '반반' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('radio', { name: '동네 안' })).toHaveAttribute('aria-checked', 'true');
+  fireEvent.click(screen.getByRole('radio', { name: '새로운 곳' }));
+  fireEvent.click(screen.getByRole('radio', { name: '걸어서 10분' }));
   fireEvent.click(screen.getByRole('button', { name: '다음' }));
   await screen.findByText('3/3 · 내 동네');
 }
@@ -127,6 +134,8 @@ describe('프로필 설정 (S-04 ~ S-07)', () => {
         service: 'NORMAL',
         price: 'NORMAL',
       },
+      explorePref: 'NEW',
+      distancePref: 'WALK',
     });
 
     fireEvent.click(screen.getByRole('button', { name: '첫 맛집 찾으러 가기' }));

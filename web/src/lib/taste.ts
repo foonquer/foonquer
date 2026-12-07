@@ -1,7 +1,7 @@
 // 맛 별점 기준표와 내 취향 (피그마 3-2 "맛 별점 · 내 종합 별점")
 
 import type { TasteKey } from '../api/restaurants';
-import type { TasteWeights, WeightLevel } from '../api/users';
+import type { DistancePref, ExplorePref, TasteWeights, WeightLevel } from '../api/users';
 
 /** 먹장깨기 별점 기준 (0.5 ~ 5.0). 2.5 이상이면 다시 갈 의향, 2.0 이하는 식당의 문제 */
 export const TASTE_CRITERIA = [
@@ -104,3 +104,7 @@ export function sampleMyOverall(weights: TasteWeights) {
   const sum = TASTE_ITEMS.reduce((acc, i) => acc + SAMPLE[i.key] * weightOf(weights[i.key]), 0);
   return { taste: SAMPLE.taste, myOverall: Math.round((sum / total) * 10) / 10 };
 }
+
+/** 추천 설문: 새로운 곳 vs 가던 곳 · 얼마나 멀리까지 (기본: 반반 · 동네 안, 서버와 같다) */
+export type RecoStyle = { explorePref: ExplorePref; distancePref: DistancePref };
+export const DEFAULT_RECO_STYLE: RecoStyle = { explorePref: 'BOTH', distancePref: 'DONG' };

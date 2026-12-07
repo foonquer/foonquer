@@ -5,6 +5,12 @@ import { findCurrentSeason } from '../../common/season';
 import { addDays } from '../../common/time';
 import { Prisma } from '../../generated/prisma/client';
 import { nextTierOf, TIER_NAME, type TierCode } from '../ranking/tier';
+import {
+  distancePenaltyPerKm,
+  loadRecoProfile,
+  type RecoProfile,
+  topCategoryIds,
+} from '../user/reco-profile';
 import { detailStatsOf, myOverallOf, ratingOf } from '../restaurant/restaurant-stats';
 import {
   TASTE_KEYS,
@@ -24,7 +30,8 @@ import {
 
 // 퀘스트 고르기 (팀 공유 3장 "추천 고르는 순서"):
 // 1. 후보 거르기 — 같은 구, 안 가 본 곳, 한 달 안에 추천한 곳 제외, 인증 리뷰 3개 이상(첫 평가자는 3개 미만)
-// 2. 점수 매기기 — 내 종합 + 중요 항목 점수 + 익숙함/새로움 − 거리 (종류마다 비중이 다르다)
+// 2. 점수 매기기 — 내 종합 + 중요 항목 점수 + 익숙함/새로움 + 좋아하는 음식 − 거리 (종류마다 비중이 다르다)
+//    좋아하는 음식·새로움·거리는 추천 설문으로 시작해 방문 기록이 쌓일수록 기록 쪽으로 옮겨 간다 (user/reco-profile)
 // 3. 이유 한 줄 — 점수에 가장 크게 기여한 기록으로 "왜 나에게 왔나요?"를 만든다 (AI 없이 서버 문장)
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -66,6 +73,8 @@ export interface QuestProfile {
   /** 이번 주에 고른 동 (옆 동네 한 바퀴를 두 번 줄 때 겹치지 않게) */
   usedRegions: Set<number>;
   dislikes: Map<string, number>;
+  /** 추천 설문 + 방문 기록으로 만든 기준 (좋아하는 음식 · 새로운 곳 비율 · 편한 거리) */
+  reco: RecoProfile;
 }
 
 export interface QuestDraft {
@@ -125,6 +134,12 @@ export async function loadProfile(db: Db, userId: bigint, weekStart: Date, now: 
     }),
     db.questDislike.findMany({ where: { userId }, select: { type: true, count: true } }),
   ]);
+  const homeLat = local.region.centerLat?.toNumber() ?? null;
+  const homeLng = local.region.centerLng?.toNumber() ?? null;
+  const reco = await loadRecoProfile(db, userId, {
+    useVisits: member.personalizedReco,
+    home: homeLat === null || homeLng === null ? null : { lat: homeLat, lng: homeLng },
+  });
   return {
     userId,
     now,
@@ -158,6 +173,7 @@ export async function loadProfile(db: Db, userId: bigint, weekStart: Date, now: 
     ),
     usedRegions: new Set<number>(),
     dislikes: new Map(dislikes.map((d) => [d.type, d.count])),
+    reco,
   } satisfies QuestProfile;
 }
 
@@ -239,6 +255,14 @@ async function nearbyCandidates(db: Db, p: QuestProfile, maxReviews: number | nu
   return keep.slice(0, limit).flatMap((id) => rows.find((r) => r.id === id) ?? []);
 }
 
+/** 거리 감점: 편한 거리가 짧을수록 1km마다 더 깎는다 */
+const farPenalty = (p: QuestProfile, r: CandidateRow) => distancePenaltyPerKm(p.reco) * km(p, r);
+
+/** 좋아하는 음식 가점 (선호도 a_c, 0~1) */
+const AFFINITY_BONUS = 1;
+const likeBonus = (p: QuestProfile, r: CandidateRow) =>
+  r.categoryId === null ? 0 : AFFINITY_BONUS * (p.reco.affinity.get(r.categoryId) ?? 0);
+
 function distanceText(p: QuestProfile, r: CandidateRow) {
   const m = Math.round(km(p, r) * 1000);
   return m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1)}km`;
@@ -295,7 +319,7 @@ const newTaste: Builder = async (db, p) => {
   );
   const pick = best(pool, (r) => {
     const mo = myOverallOf(r.restaurantStat, p.weights).score;
-    return mo === null ? null : mo - 0.2 * km(p, r);
+    return mo === null ? null : mo - farPenalty(p, r);
   });
   if (!pick) return null;
   const mo = myOverallOf(pick.restaurantStat, p.weights).score;
@@ -322,7 +346,7 @@ const myStandard: Builder = async (db, p) => {
   const scored = pool.filter((r) => itemScore(r, key) !== null);
   const pick = best(scored, (r) => {
     const mo = myOverallOf(r.restaurantStat, p.weights).score ?? 0;
-    return (itemScore(r, key) ?? 0) + 0.3 * mo - 0.2 * km(p, r);
+    return (itemScore(r, key) ?? 0) + 0.3 * mo + likeBonus(p, r) - farPenalty(p, r);
   });
   if (!pick) return null;
   const score = itemScore(pick, key) ?? 0;
@@ -350,7 +374,9 @@ const widenMenu: Builder = async (db, p) => {
   const pool = (await ratedCandidates(db, p)).filter((r) => r.categoryId !== top.value.categoryId);
   const pick = best(pool, (r) => {
     const mo = myOverallOf(r.restaurantStat, p.weights).score;
-    return mo === null ? null : mo + (eaten.has(r.categoryId) ? 0 : 0.5) - 0.2 * km(p, r);
+    return mo === null
+      ? null
+      : mo + (eaten.has(r.categoryId) ? 0 : p.reco.newShare) + likeBonus(p, r) - farPenalty(p, r);
   });
   if (!pick) return null;
   const topName = top.value.categoryName ?? '한 종류';
@@ -371,12 +397,19 @@ const widenMenu: Builder = async (db, p) => {
   );
 };
 
-/** 탐험 · 동네 새 가게: 맞춤 추천을 껐거나 위 탐험 퀘스트를 고를 수 없을 때 — 가까운 안 가 본 곳 */
+/**
+ * 탐험 · 동네 새 가게: 맞춤 추천을 껐거나 위 탐험 퀘스트를 고를 수 없을 때(가입 직후 등) — 가까운 안 가 본 곳.
+ * 가까운 10곳 중 좋아하는 음식 가게가 있으면 그 가운데서 고른다
+ */
 const localPick: Builder = async (db, p, salt) => {
-  const pool = await nearbyCandidates(db, p, null, 10);
+  const nearby = await nearbyCandidates(db, p, null, 10);
+  const liked = new Set(topCategoryIds(p.reco));
+  const likedNearby = nearby.filter((r) => r.categoryId !== null && liked.has(r.categoryId));
+  const pool = likedNearby.length > 0 ? likedNearby : nearby;
   const pick = pool[seededIndex(p, salt, pool.length)];
   if (!pick) return null;
   const rating = ratingOf(pick.restaurantStat);
+  const likedPick = pick.categoryId !== null && liked.has(pick.categoryId);
   return restaurantDraft(
     'LOCAL_PICK',
     pick,
@@ -384,6 +417,7 @@ const localPick: Builder = async (db, p, salt) => {
     '아직 가 본 적 없는 동네 가게예요',
     [
       '아직 가 본 적 없는 동네 가게예요',
+      likedPick ? `좋아하는 ${pick.category?.name ?? '음식'} 가게예요` : null,
       `${p.home.regionName} 중심에서 ${distanceText(p, pick)} 거리예요`,
       rating.score === null
         ? null
@@ -519,7 +553,13 @@ const BUILDERS: Record<QuestType, Builder> = {
 function typeOrder(level: QuestLevel, p: QuestProfile): QuestType[] {
   if (level === 'E') return ['SAVED_VISIT', 'FIRST_REVIEWER'];
   if (level === 'C') return ['TIER_UP', 'NEXT_DONG'];
-  const explore: QuestType[] = ['NEW_TASTE', 'MY_STANDARD', 'WIDEN_MENU'];
+  // 새로운 곳을 좋아하면 메뉴 넓히기부터, 가던 곳을 좋아하면 내 기준 맛집부터
+  const explore: QuestType[] =
+    p.reco.newShare >= 0.6
+      ? ['WIDEN_MENU', 'NEW_TASTE', 'MY_STANDARD']
+      : p.reco.newShare <= 0.4
+        ? ['MY_STANDARD', 'NEW_TASTE', 'WIDEN_MENU']
+        : ['NEW_TASTE', 'MY_STANDARD', 'WIDEN_MENU'];
   const ordered = explore
     .map((t, i) => ({ t, i, n: p.dislikes.get(t) ?? 0 }))
     .sort((a, b) => a.n - b.n || a.i - b.i)

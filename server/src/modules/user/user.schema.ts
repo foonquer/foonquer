@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { nicknameProblem } from './nickname';
+import { DISTANCE_PREFS, EXPLORE_PREFS } from './reco-profile';
 import { WEIGHT_LEVELS } from './taste-weights';
 
 const nicknameField = z
@@ -38,6 +39,22 @@ export const tasteWeightsBody = z.object(
 );
 export type TasteWeightsBody = z.infer<typeof tasteWeightsBody>;
 
+const preferredCategoryIdsField = z
+  .array(z.number().int().positive(), { error: 'PREFERRED_CATEGORY_INVALID' })
+  .min(1, { error: 'PREFERRED_CATEGORY_INVALID' })
+  .max(12, { error: 'PREFERRED_CATEGORY_INVALID' })
+  .refine((ids) => new Set(ids).size === ids.length, { error: 'PREFERRED_CATEGORY_INVALID' });
+const explorePrefField = z.enum(EXPLORE_PREFS, { error: 'INVALID_RECO_SURVEY' });
+const distancePrefField = z.enum(DISTANCE_PREFS, { error: 'INVALID_RECO_SURVEY' });
+
+/** USER-12 추천 설문 저장 (세 문항을 한 번에) */
+export const recoSurveyBody = z.object({
+  preferredCategoryIds: preferredCategoryIdsField,
+  explorePref: explorePrefField,
+  distancePref: distancePrefField,
+});
+export type RecoSurveyBody = z.infer<typeof recoSurveyBody>;
+
 /** USER-03 */
 export const profileSetupBody = z.object({
   nickname: nicknameField,
@@ -50,13 +67,13 @@ export const profileSetupBody = z.object({
     .max(2, { error: 'LOCAL_REGION_COUNT_INVALID' }) // LOCAL_REGION_MAX와 같다
     .refine((ids) => new Set(ids).size === ids.length, { error: 'LOCAL_REGION_DUPLICATE' }),
   /** S-05-1 좋아하는 음식 (카테고리 id 1~12개, 첫 추천에 반영) */
-  preferredCategoryIds: z
-    .array(z.number().int().positive(), { error: 'PREFERRED_CATEGORY_INVALID' })
-    .min(1, { error: 'PREFERRED_CATEGORY_INVALID' })
-    .max(12, { error: 'PREFERRED_CATEGORY_INVALID' })
-    .refine((ids) => new Set(ids).size === ids.length, { error: 'PREFERRED_CATEGORY_INVALID' }),
+  preferredCategoryIds: preferredCategoryIdsField,
   /** S-05-2 중요하게 보는 것 (안 보내면 모두 보통) */
   tasteWeights: tasteWeightsBody.optional(),
+  /** S-05-3 새로운 곳 vs 가던 곳 (안 보내면 반반) */
+  explorePref: explorePrefField.optional(),
+  /** S-05-3 얼마나 멀리까지 (안 보내면 동네 안) */
+  distancePref: distancePrefField.optional(),
 });
 export type ProfileSetupBody = z.infer<typeof profileSetupBody>;
 

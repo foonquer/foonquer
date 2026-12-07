@@ -217,6 +217,27 @@ describe('USER-03 POST /users/me/profile', () => {
     expect(bad.body.code).toBe('INVALID_TASTE_WEIGHT');
   });
 
+  it('S-05-3 새로운 곳·거리 설문을 보내면 같이 저장하고, 안 보내면 반반·동네 안', async () => {
+    const me = await pendingMember();
+    const body = await setupBody({ explorePref: 'FAMILIAR', distancePref: 'GU' });
+    expect((await setup(me.id, body)).status).toBe(201);
+    expect(
+      await prisma.member.findUniqueOrThrow({
+        where: { id: me.id },
+        select: { explorePref: true, distancePref: true },
+      }),
+    ).toEqual({ explorePref: 'F', distancePref: 'G' });
+
+    const plain = await pendingMember();
+    expect((await setup(plain.id, await setupBody({ nickname: '기본깨비' }))).status).toBe(201);
+    expect(
+      await prisma.member.findUniqueOrThrow({
+        where: { id: plain.id },
+        select: { explorePref: true, distancePref: true },
+      }),
+    ).toEqual({ explorePref: 'B', distancePref: 'D' });
+  });
+
   it('진행 중 시즌이 있으면 시즌 번호를, 레벨 정책(기본 데이터)의 단계를 준다', async () => {
     const today = kstTodayAsDbDate();
     await prisma.season.create({
