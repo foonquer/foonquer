@@ -63,6 +63,8 @@ export type CrewSpace = CrewHead & {
   /** 참여 중 + 수락 대기 */
   members: CrewMember[];
   conquestCount: number;
+  /** 모임 동네 구의 중심 — 함께 정복한 곳이 없을 때 모임 지도를 여기에 띄운다 */
+  sigunguCenter: { lat: number; lng: number } | null;
   quests: CrewQuest[];
   /** 함께 정복한 곳 (최근 순). 방문 시각·위치는 오지 않는다 */
   conquests: {

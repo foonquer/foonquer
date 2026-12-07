@@ -90,6 +90,7 @@ const space = (over: Partial<CrewSpace> = {}): CrewSpace => ({
   inviteCode: 'MJK-4821',
   members,
   conquestCount: 3,
+  sigunguCenter: { lat: 37.55, lng: 126.85 },
   quests: [together(), split()],
   conquests: [
     {
@@ -362,6 +363,20 @@ describe('모임 공간 (G5)', () => {
     expect(
       await screen.findByText('함께 정복 10곳이면 모임 단체 모자를 받아요 (3/10)'),
     ).toBeInTheDocument();
+  });
+});
+
+describe('모임 지도 (G5)', () => {
+  it('함께 정복한 곳이 없어도 모임 동네 지도와 안내를 보여 준다', async () => {
+    mockApi({ 'GET /crews/:id': ok(space({ conquests: [], conquestCount: 0 })) });
+    const { container } = renderRoute('/crews/9');
+    const map = await screen.findByRole('region', { name: '모임 지도' });
+    expect(
+      within(map).getByText(
+        '같은 가게에서 같은 날 2시간 안에 모임원과 인증하면 함께 정복으로 남아요.',
+      ),
+    ).toBeInTheDocument();
+    expect(container.querySelector('[class*="map"] [class*="simple"]')).not.toBeNull();
   });
 });
 
