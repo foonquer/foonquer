@@ -17,18 +17,18 @@ type CriteriaProps = {
   caption?: string;
 };
 
-/** 먹장깨기 맛 기준 (10단계) 시트 */
+/** 먹장깨기 별점 기준 (10단계) 시트 */
 export function TasteCriteriaSheet({ open, onClose, score, caption }: CriteriaProps) {
   const current = score ? tasteCriterion(score).score : null;
   return (
-    <BottomSheet open={open} onClose={onClose} label="먹장깨기 맛 기준">
+    <BottomSheet open={open} onClose={onClose} label="먹장깨기 별점 기준">
       <h2 className={styles.title}>
-        먹장깨기 맛 기준{caption && <span className={styles.caption}> · {caption}</span>}
+        먹장깨기 별점 기준{caption && <span className={styles.caption}> · {caption}</span>}
       </h2>
       <p className={styles.note}>{TASTE_CRITERIA_NOTE}</p>
       <ul className={styles.criteria}>
         {TASTE_CRITERIA.map((c) => (
-          <li key={c.score} data-current={c.score === current} data-low={c.score < 3}>
+          <li key={c.score} data-current={c.score === current} data-low={c.score <= 2}>
             <span className={styles.criteriaScore}>{c.score.toFixed(1)}</span>
             <span>{c.text}</span>
           </li>

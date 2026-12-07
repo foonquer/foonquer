@@ -137,7 +137,7 @@ export async function getRestaurantPreview(
       ? {
           conqueredAt: toKstIso(conquest.conqueredAt),
           myScore: review ? review.overallScore.toNumber() : null,
-          // 재방문 의사 칸은 없어지고 맛 별점에 포함됐다 (3.0 이상이면 다시 먹을 의향)
+          // 재방문 의사 칸은 없어지고 맛 별점에 포함됐다 (2.5 이상이면 다시 갈 의향)
           revisitIntent: review ? review.overallScore.toNumber() >= REVISIT_INTENT_MIN_SCORE : null,
           hasTextReview: !!review?.content,
           reviewId: review?.id ?? null,

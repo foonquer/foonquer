@@ -3,23 +3,26 @@
 import type { TasteKey } from '../api/restaurants';
 import type { TasteWeights, WeightLevel } from '../api/users';
 
-/** 먹장깨기 맛 기준 (0.5 ~ 5.0). 3.0 이상이면 다시 먹을 의향 */
+/** 먹장깨기 별점 기준 (0.5 ~ 5.0). 2.5 이상이면 다시 갈 의향, 2.0 이하는 식당의 문제 */
 export const TASTE_CRITERIA = [
-  { score: 5, text: '멀리서도 일부러 먹으러 갈 맛' },
-  { score: 4.5, text: '기다릴 가치가 있는 맛' },
-  { score: 4, text: '다른 사람에게 추천할 수 있는 맛' },
-  { score: 3.5, text: '근처에 있다면 다시 먹고 싶은 맛' },
-  { score: 3, text: '무난하게 한 끼 먹기 괜찮은 맛' },
-  { score: 2.5, text: '평범하지만 재방문 의사는 없는 맛' },
-  { score: 2, text: '아쉬운 점이 있어 다시 먹고 싶지 않은 맛' },
-  { score: 1.5, text: '맛에 대한 불만이 커 추천하기 어려운 맛' },
-  { score: 1, text: '먹는 동안 계속 맛없다고 느껴지는 맛' },
-  { score: 0.5, text: '먹기 어려울 정도로 맛이 좋지 않은 맛' },
+  { score: 5, text: '다른 동네에서도 일부러 찾아올 곳' },
+  { score: 4.5, text: '기다릴 가치가 있는 곳' },
+  { score: 4, text: '다른 사람에게 추천할 수 있는 곳' },
+  { score: 3.5, text: '근처에 있으면 자주 갈 곳' },
+  { score: 3, text: '근처라면 다시 방문할 의향이 있는 곳' },
+  { score: 2.5, text: '무난 · 다른 선택지가 없을 때만 갈 곳' },
+  { score: 2, text: '안 감 · 문제는 없지만 기대보다 아쉬움' },
+  { score: 1.5, text: '안 감 · 분명한 문제가 하나 있었음' },
+  { score: 1, text: '남도 말림 · 문제가 여럿이거나 불쾌함' },
+  { score: 0.5, text: '위생 · 안전 문제가 있었음' },
 ] as const;
 
-export const TASTE_CRITERIA_NOTE = '3.0↑ 다시 먹을 의향 · 2.5↓ 재방문 의사 없음';
+export const TASTE_CRITERIA_NOTE = '2.5↑ 다시 갈 의향 · 2.0↓ 식당의 문제 · 취향 차이는 2.5까지';
 
-/** 그 점수(0.5 단위로 내림)의 기준 문구. 4.4 → "다른 사람에게 추천할 수 있는 맛" */
+/** 다시 갈 의향 = 맛 별점 2.5 이상 (서버 REVISIT_INTENT_MIN_SCORE와 같게) */
+export const REVISIT_INTENT_MIN_SCORE = 2.5;
+
+/** 그 점수(0.5 단위로 내림)의 기준 문구. 4.4 → "다른 사람에게 추천할 수 있는 곳" */
 export function tasteCriterion(score: number) {
   const step = Math.floor(score * 2) / 2;
   return TASTE_CRITERIA.find((c) => c.score <= step) ?? TASTE_CRITERIA[TASTE_CRITERIA.length - 1];

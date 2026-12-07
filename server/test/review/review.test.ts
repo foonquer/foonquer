@@ -375,11 +375,11 @@ describe('REVIEW-02·03·04·06·07 세부평가와 리뷰 목록', () => {
     expect(detail.body.data.reviewId).toBe(card.reviewId);
   });
 
-  it('재방문 의사 있음 필터는 맛 별점 3.0 이상만, 가게 stats에 그 수를 준다', async () => {
+  it('재방문 의사 있음 필터는 맛 별점 2.5 이상만, 가게 stats에 그 수를 준다', async () => {
     const season = await createActiveSeason(3);
     const viewer = await createMember();
     const shop = await createRestaurant();
-    for (const score of [3, 2.5, 4.5]) {
+    for (const score of [2.5, 2, 4.5]) {
       await ratedReview((await createMember()).id, shop.id, season.id, score);
     }
 
@@ -389,7 +389,7 @@ describe('REVIEW-02·03·04·06·07 세부평가와 리뷰 목록', () => {
       .set('Authorization', bearer(viewer.id));
     expect(res.status).toBe(200);
     expect(res.body.data.items.map((r: { overallScore: number }) => r.overallScore)).toEqual([
-      4.5, 3,
+      4.5, 2.5,
     ]);
 
     stubKakao();

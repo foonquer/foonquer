@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { cancelReaction, reactReview, type Review } from '../api/reviews';
 import { errorMessage } from '../lib/api';
 import { formatMonthDay, formatScore } from '../lib/format';
+import { REVISIT_INTENT_MIN_SCORE } from '../lib/taste';
 import { MukkaebiAvatar } from './Mukkaebi';
 import { useToast } from './Toast';
 import styles from './ReviewCard.module.css';
@@ -95,7 +96,9 @@ export function ReviewCard({ review: r, showRestaurant, onChange }: Props) {
         <span data-tone="green">
           ✓ {r.verificationMethod === 'RECEIPT' ? '영수증 인증' : '현장 인증'}
         </span>
-        <span>{r.overallScore >= 3 ? '재방문 의사 있음' : '재방문 의사 없음'}</span>
+        <span>
+          {r.overallScore >= REVISIT_INTENT_MIN_SCORE ? '재방문 의사 있음' : '재방문 의사 없음'}
+        </span>
         <span>{r.author.isLocal ? '로컬' : '외부 방문'}</span>
       </p>
 

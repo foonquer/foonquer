@@ -1015,11 +1015,11 @@ describe('별점 → 정복 → 세부평가 → 적립', () => {
     expect(await screen.findByText('음식 맛은 어땠나요?')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '이 별점으로 정복하기' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: '4.5점' }));
-    expect(screen.getByText('4.5 · 기다릴 가치가 있는 맛')).toBeInTheDocument();
+    expect(screen.getByText('4.5 · 기다릴 가치가 있는 곳')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '맛 기준표 보기 ›' }));
     expect(
-      within(screen.getByRole('dialog', { name: '먹장깨기 맛 기준' })).getByText(
-        '3.0↑ 다시 먹을 의향 · 2.5↓ 재방문 의사 없음',
+      within(screen.getByRole('dialog', { name: '먹장깨기 별점 기준' })).getByText(
+        '2.5↑ 다시 갈 의향 · 2.0↓ 식당의 문제 · 취향 차이는 2.5까지',
       ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '확인했어요' }));
@@ -1138,7 +1138,7 @@ describe('리뷰', () => {
       ),
     );
 
-    // 재방문 의사 있음 = 맛 별점 3.0 이상만
+    // 재방문 의사 있음 = 맛 별점 2.5 이상만
     fireEvent.click(screen.getByRole('radio', { name: '재방문 의사 있음' }));
     await waitFor(() =>
       expect(server.calls('GET /restaurants/:id/reviews').at(-1)?.query.get('revisitOnly')).toBe(

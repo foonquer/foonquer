@@ -59,7 +59,7 @@ export function localVisitRateOf(stat: Stat) {
 
 /**
  * REST-01 stats. 세부 별점 4항목(청결·양·서비스·가격)은 detail_review_count가 분모(네 항목을 모두 남기거나 모두 비운다),
- * 재방문 의사 %는 맛 별점 3.0 이상 리뷰 수(revisit_intent_count) ÷ review_count (ERD v1.4)
+ * 재방문 의사 %는 맛 별점 2.5 이상 리뷰 수(revisit_intent_count) ÷ review_count (ERD v1.4)
  */
 export function detailStatsOf(stat: Stat) {
   const detail = stat?.detailReviewCount ?? 0;

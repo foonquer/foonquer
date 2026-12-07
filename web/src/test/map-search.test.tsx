@@ -628,9 +628,9 @@ describe('음식점 상세 (REST-01)', () => {
     // 주소의 "서울"을 빼고, 주소에 구 이름이 있으니 앞에는 동만
     expect(screen.getByText('가양동 · 강서구 가양로 12')).toBeInTheDocument();
     expect(screen.getByText('맛 별점')).toBeInTheDocument();
-    // 맛 기준표: 4.2 → 4.0점대 "다른 사람에게 추천할 수 있는 맛"
+    // 맛 기준표: 4.2 → 4.0점대 "다른 사람에게 추천할 수 있는 곳"
     expect(
-      screen.getByRole('button', { name: /4.0점대.*다른 사람에게 추천할 수 있는 맛/ }),
+      screen.getByRole('button', { name: /4.0점대.*다른 사람에게 추천할 수 있는 곳/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '마패' })).toHaveTextContent(
       '리뷰 이벤트를 하는 가게입니다',
