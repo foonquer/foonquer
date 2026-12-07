@@ -9,10 +9,18 @@ import { ItemIcon } from '../../components/ItemIcon';
 import { EmptyState, Loading } from '../../components/StateViews';
 import { useToast } from '../../components/Toast';
 import { errorMessage } from '../../lib/api';
-import { crewQuestPeople, myIdOf } from '../../lib/crew';
+import {
+  avatarColor,
+  avatarLetter,
+  crewQuestPeople,
+  ME_COLOR,
+  meLast,
+  myIdOf,
+} from '../../lib/crew';
 import { formatMonthDay, formatScore } from '../../lib/format';
 import { categoryOfCode } from '../../lib/itemArt';
 import { eulReul } from '../../lib/korean';
+import { dDay, weekDaysLeft } from '../../lib/quest';
 import { useAsync } from '../../lib/useAsync';
 import { AwardIcon, GearIcon, SplitIcon, UtensilsIcon } from '../quest/QuestIcons';
 import { Avatars } from './CrewParts';
@@ -106,7 +114,10 @@ export function CrewSpacePage() {
         </section>
 
         <section className={styles.panel} aria-label="이번 주 모임 퀘스트">
-          <p className={styles.panelHead}>이번 주 모임 퀘스트</p>
+          <p className={styles.panelHead}>
+            이번 주 모임 퀘스트
+            {data.quests.length > 0 && <small>{dDay(weekDaysLeft())}</small>}
+          </p>
           {data.quests.length === 0 ? (
             <p className={styles.panelEmpty}>
               모임원이 2명 이상이면 모임 퀘스트를 받아요.{' '}
@@ -151,6 +162,10 @@ export function CrewSpacePage() {
                   lat: c.lat,
                   lng: c.lng,
                   conquestState: 'CONQUERED' as const,
+                  avatars: meLast(c.members, meId).map((m) => ({
+                    letter: avatarLetter(m, meId),
+                    color: m.userId === meId ? ME_COLOR : avatarColor(m.userId),
+                  })),
                 }))}
                 selectedId={null}
                 onPinClick={(id) => navigate(`/restaurants/${id}`)}
@@ -201,10 +216,10 @@ export function CrewSpacePage() {
             </p>
             {data.nextBadge && (
               <p className={styles.badgeText}>
-                함께 정복 {data.nextBadge.target}곳이면 "{data.nextBadge.name}"{' '}
+                함께 정복 {data.nextBadge.target}곳이면{' '}
                 {data.nextBadge.rewardItem
-                  ? `배지와 ${eulReul(data.nextBadge.rewardItem.name)}`
-                  : '배지를'}{' '}
+                  ? eulReul(data.nextBadge.rewardItem.name)
+                  : `"${data.nextBadge.name}" 배지를`}{' '}
                 받아요 ({Math.min(data.conquestCount, data.nextBadge.target)}/
                 {data.nextBadge.target})
               </p>

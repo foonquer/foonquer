@@ -19,6 +19,12 @@ export function questPlaceLine(q: Quest) {
 /** 남은 날: D-4, 일요일은 오늘까지 */
 export const dDay = (daysLeft: number) => (daysLeft > 0 ? `D-${daysLeft}` : '오늘까지');
 
+/** 이번 주(한국 시간 월~일)가 끝나기까지 남은 날: 월요일 6 … 일요일 0 (서버 week.daysLeft와 같다) */
+export function weekDaysLeft(now = new Date()) {
+  const day = new Date(now.getTime() + 9 * 60 * 60 * 1000).getUTCDay();
+  return (7 - day) % 7;
+}
+
 const SEEN_KEY = 'mk:quest-seen';
 
 /** 이번 주 퀘스트를 열어 본 적 있는지 (새 퀘스트 점). 브라우저 저장소를 못 쓰면 항상 본 것으로 */

@@ -641,9 +641,19 @@
 }
 
 .panelHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   font-size: 15px;
   font-weight: 700;
   color: var(--mk-ink);
+}
+
+/* 이번 주 모임 퀘스트 남은 날 (D-4) */
+.panelHead small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mk-muted);
 }
 
 .panelEmpty {

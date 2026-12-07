@@ -31,7 +31,10 @@ export type MapPin = Pick<
   'restaurantId' | 'name' | 'lat' | 'lng' | 'conquestState'
 > &
   /** 있으면 핀 옆에 별점(★ 4.5) 또는 모이는 중(평가 3/5) */
-  Partial<Pick<MapRestaurant, 'rating'>>;
+  Partial<Pick<MapRestaurant, 'rating'>> & {
+    /** 있으면 핀 그림 대신 이 사람들 동그라미를 띄운다 (모임 지도: 같이 간 모임원) */
+    avatars?: { letter: string; color: string }[];
+  };
 
 type Props = {
   pins: MapPin[];
@@ -161,6 +164,23 @@ function pinElement(pin: MapPin, selected: boolean, onClick: () => void) {
     'aria-label',
     `${pin.name} (${pin.conquestState === 'CONQUERED' ? '정복 완료' : '미정복'}${ratingText})`,
   );
+  button.addEventListener('click', (event) => {
+    // 핀을 누른 것은 지도를 누른 것으로 치지 않는다 (간단한 지도)
+    event.stopPropagation();
+    onClick();
+  });
+  if (pin.avatars) {
+    const bubble = document.createElement('span');
+    bubble.className = styles.pinAvatars;
+    for (const a of pin.avatars) {
+      const dot = document.createElement('span');
+      dot.style.background = a.color;
+      dot.textContent = a.letter;
+      bubble.append(dot);
+    }
+    button.append(bubble);
+    return button;
+  }
   const img = document.createElement('img');
   img.src = pin.conquestState === 'CONQUERED' ? pinConquered : pinUnconquered;
   img.alt = '';
@@ -171,11 +191,6 @@ function pinElement(pin: MapPin, selected: boolean, onClick: () => void) {
   button.append(img, label);
   const chip = ratingChip(pin.rating);
   if (chip) button.append(chip);
-  button.addEventListener('click', (event) => {
-    // 핀을 누른 것은 지도를 누른 것으로 치지 않는다 (간단한 지도)
-    event.stopPropagation();
-    onClick();
-  });
   return button;
 }
 
