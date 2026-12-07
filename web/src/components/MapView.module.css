@@ -77,6 +77,36 @@
   display: block;
 }
 
+/* 모임 지도 핀: 같이 간 모임원 동그라미 (피그마 G5) */
+.pinAvatars {
+  display: flex;
+  padding: 3px 5px;
+  border-radius: 999px;
+  background: var(--mk-white);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+}
+
+.pinAvatars span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--mk-white);
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--mk-white);
+}
+
+.pinAvatars span + span {
+  margin-left: -6px;
+}
+
+.pin[data-selected='true'] .pinAvatars {
+  transform: scale(1.12);
+}
+
 /* 핀 오른쪽 위에 붙는 별점 칩 (피그마 홈 v2): ★ 4.5 / 리뷰 5개 전에는 평가 3/5 */
 .pinRating {
   position: absolute;

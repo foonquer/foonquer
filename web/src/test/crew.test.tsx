@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CrewMember, CrewQuest, CrewSpace } from '../api/crews';
 import type { QuestWeek } from '../api/quests';
 import { resetViewRegionForTest } from '../lib/region';
@@ -304,7 +304,12 @@ describe('모임 초대 받기 (G4)', () => {
 });
 
 describe('모임 공간 (G5)', () => {
+  afterEach(() => vi.useRealTimers());
+
   it('모임원·이번 주 모임 퀘스트·함께 정복한 곳·배지를 보여 주고, 나갈 수 있다', async () => {
+    // 목요일 → 이번 주 퀘스트 D-3
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-05T12:00:00+09:00'));
     const server = mockApi({
       'GET /crews/:id': ok(space()),
       'DELETE /crews/:id/members/me': ok(null, '모임에서 나왔어요.'),
@@ -314,6 +319,13 @@ describe('모임 공간 (G5)', () => {
     expect(await screen.findByText('함께 정복 3곳 · 모임 배지 1개')).toBeInTheDocument();
     expect(screen.getByText('함께 정복 · 화곡동 파스타')).toBeInTheDocument();
     expect(screen.getByText('2명 이상 같이 가면 완료 · 각자 +100P')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('region', { name: '이번 주 모임 퀘스트' })).getByText('D-3'),
+    ).toBeInTheDocument();
+    // 모임 지도 핀은 같이 간 모임원 동그라미 (나는 맨 뒤 "나")
+    expect(screen.getByRole('button', { name: '옛날손칼국수 (정복 완료)' })).toHaveTextContent(
+      '준나',
+    );
     expect(screen.getByText('1/3 완료 · 각자 +80P')).toBeInTheDocument();
     expect(screen.getByText('10.28 · 2명 함께')).toBeInTheDocument();
     expect(screen.getByText('4.6 맛')).toBeInTheDocument();
@@ -333,7 +345,7 @@ describe('모임 공간 (G5)', () => {
     expect(server.calls('DELETE /crews/:id/members/me')).toHaveLength(1);
   });
 
-  it('다음 배지가 단골 모임이면 함께 받는 모임 단체 모자도 알려 준다', async () => {
+  it('다음 배지가 단골 모임이면 함께 받는 모임 단체 모자를 알려 준다', async () => {
     mockApi({
       'GET /crews/:id': ok(
         space({
@@ -348,9 +360,7 @@ describe('모임 공간 (G5)', () => {
     });
     renderRoute('/crews/9');
     expect(
-      await screen.findByText(
-        '함께 정복 10곳이면 "단골 모임" 배지와 모임 단체 모자를 받아요 (3/10)',
-      ),
+      await screen.findByText('함께 정복 10곳이면 모임 단체 모자를 받아요 (3/10)'),
     ).toBeInTheDocument();
   });
 });
