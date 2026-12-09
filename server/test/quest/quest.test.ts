@@ -194,12 +194,18 @@ describe('추천 설문으로 시작하는 퀘스트', () => {
     const { me } = await member();
     await prisma.memberPreferredCategory.create({ data: { userId: me.id, categoryId: 6 } });
     for (let i = 0; i < 4; i += 1) await createRestaurant({ name: `한식${i}`, categoryId: 1 });
-    await createRestaurant({ name: '고깃집', categoryId: 6 });
+    // 다른 퀘스트(첫 리뷰어 등)가 하나를 먼저 가져가도 남도록 고깃집을 넉넉히
+    for (let i = 0; i < 3; i += 1) await createRestaurant({ name: `고깃집${i}`, categoryId: 6 });
 
-    const quests = (await api(me.id).get('/quests/current')).body.data.quests;
-    const explore = quests.find((q: { type: string }) => q.type === 'LOCAL_PICK');
-    expect(explore.restaurant.name).toBe('고깃집');
-    expect(explore.reasons).toContain('좋아하는 고깃집 가게예요');
+    const quests: { type: string; restaurant: { name: string }; reasons: string[] }[] = (
+      await api(me.id).get('/quests/current')
+    ).body.data.quests;
+    const picks = quests.filter((q) => q.type === 'LOCAL_PICK');
+    expect(picks.length).toBeGreaterThan(0);
+    for (const q of picks) {
+      expect(q.restaurant.name).toMatch(/^고깃집/);
+      expect(q.reasons).toContain('좋아하는 고깃집 가게예요');
+    }
   });
 
   it('새로운 곳을 좋아하면 메뉴 넓히기를, 가던 곳을 좋아하면 내 기준 맛집을 먼저 고른다', async () => {
