@@ -164,6 +164,35 @@ describe('VISIT-01·02 현장 인증', () => {
     }
   });
 
+  it('시연용 가게(DEMO 시연용)는 대기 시간이 5초', async () => {
+    const before = env.ONSITE_MIN_STAY_SEC;
+    env.ONSITE_MIN_STAY_SEC = 600;
+    try {
+      const { me, restaurant, lat, lng } = await setup();
+      await prisma.restaurant.update({
+        where: { id: restaurant.id },
+        data: { categoryDetail: 'DEMO 시연용' },
+      });
+      const check = await request(app)
+        .post('/api/v1/visit-verifications/location-checks')
+        .set('Authorization', bearer(me.id))
+        .send({ restaurantId: Number(restaurant.id), lat, lng });
+      expect(check.body.data.stayRemainingSec).toBe(5);
+      const id = check.body.data.verificationId as number;
+      await prisma.visit.update({
+        where: { id: BigInt(id) },
+        data: { checkinAt: new Date(Date.now() - 6_000) },
+      });
+      const ok = await request(app)
+        .post(`/api/v1/visit-verifications/${id}/on-site`)
+        .set('Authorization', bearer(me.id))
+        .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg` });
+      expect(ok.body.data.status).toBe('VERIFIED');
+    } finally {
+      env.ONSITE_MIN_STAY_SEC = before;
+    }
+  });
+
   it('100m 밖이면 422 VISIT_TOO_FAR, 사진 위치가 300m 넘게 다르면 422 PHOTO_MISMATCH, 2시간 지나면 409', async () => {
     const { me, restaurant, lat, lng } = await setup();
     const far = await request(app)

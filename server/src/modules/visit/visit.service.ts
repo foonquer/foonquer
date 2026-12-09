@@ -26,9 +26,19 @@ import { FAIL_MESSAGES, VisitError } from './visit.errors';
 export const ALLOWED_DISTANCE_M = 100;
 /** 위치 확인 뒤 음식 사진을 올릴 수 있는 시간 (초). 가게에 도착해 확인하고 다 먹은 뒤 올릴 수 있게 2시간 */
 export const LOCATION_CHECK_TTL_SEC = 2 * 60 * 60;
-/** 위치 확인 시각부터 음식 사진 인증이 열리는 시각과 지금 남은 초 (대기 시간은 ONSITE_MIN_STAY_SEC) */
-function stayOf(checkinAt: Date, now: Date) {
-  const photoAvailableAt = addSeconds(checkinAt, env.ONSITE_MIN_STAY_SEC);
+/** 시연용 가짜 가게(category_detail = 'DEMO 시연용')는 발표에서 바로 보여 주려고 대기 시간을 이만큼만 */
+export const DEMO_CATEGORY_DETAIL = 'DEMO 시연용';
+const DEMO_STAY_SEC = 5;
+
+/** 이 가게의 현장 인증 대기 시간(초): 보통 ONSITE_MIN_STAY_SEC, 시연용 가게는 5초 */
+const staySecFor = (restaurant: { categoryDetail: string | null } | null) =>
+  restaurant?.categoryDetail === DEMO_CATEGORY_DETAIL
+    ? Math.min(DEMO_STAY_SEC, env.ONSITE_MIN_STAY_SEC)
+    : env.ONSITE_MIN_STAY_SEC;
+
+/** 위치 확인 시각부터 음식 사진 인증이 열리는 시각과 지금 남은 초 */
+function stayOf(checkinAt: Date, now: Date, staySec: number) {
+  const photoAvailableAt = addSeconds(checkinAt, staySec);
   return {
     photoAvailableAt,
     stayRemainingSec: Math.max(0, Math.ceil((photoAvailableAt.getTime() - now.getTime()) / 1000)),
@@ -36,9 +46,9 @@ function stayOf(checkinAt: Date, now: Date) {
 }
 
 /** 응답용: photoAvailableAt(KST)·stayRemainingSec. 위치 확인 전이면 null·0 */
-function stayView(checkinAt: Date | null, now: Date) {
+function stayView(checkinAt: Date | null, now: Date, staySec: number) {
   if (!checkinAt) return { photoAvailableAt: null, stayRemainingSec: 0 };
-  const stay = stayOf(checkinAt, now);
+  const stay = stayOf(checkinAt, now, staySec);
   return {
     photoAvailableAt: toKstIso(stay.photoAvailableAt),
     stayRemainingSec: stay.stayRemainingSec,
@@ -73,6 +83,7 @@ async function findOpenRestaurant(restaurantId: number) {
       lng: true,
       sigunguId: true,
       businessNo: true,
+      categoryDetail: true,
     },
   });
   if (!restaurant || restaurant.status !== 'A')
@@ -190,7 +201,7 @@ export async function checkLocation(userId: bigint, body: LocationCheckBody, now
     allowedM: ALLOWED_DISTANCE_M,
     expiresAt: toKstIso(addSeconds(now, LOCATION_CHECK_TTL_SEC)),
     // 식사 시간: 이 시각부터 음식 사진 인증 (앱은 남은 초로 타이머를 센다)
-    ...stayView(now, now),
+    ...stayView(now, now, staySecFor(restaurant)),
   };
 }
 
@@ -214,8 +225,9 @@ export async function completeOnSite(
   if (addSeconds(visit.checkinAt, LOCATION_CHECK_TTL_SEC) < now) {
     throw new AppError(VisitError.LOCATION_CHECK_EXPIRED);
   }
+  const restaurant = await findOpenRestaurant(Number(visit.restaurantId));
   // 위치만 찍고 바로 인증하지 못하게: 위치 확인 뒤 대기 시간(기본 10분)이 지나야 한다
-  const stay = stayOf(visit.checkinAt, now);
+  const stay = stayOf(visit.checkinAt, now, staySecFor(restaurant));
   if (stay.stayRemainingSec > 0) {
     const minutes = Math.ceil(stay.stayRemainingSec / 60);
     throw new AppError(
@@ -224,7 +236,6 @@ export async function completeOnSite(
       { photoAvailableAt: toKstIso(stay.photoAvailableAt), remainingSec: stay.stayRemainingSec },
     );
   }
-  const restaurant = await findOpenRestaurant(Number(visit.restaurantId));
   await assertCanVerify(userId, restaurant.id, now, visit.id);
   await assertUploadedImage(userId, 'SITE_PHOTO', body.sitePhotoKey);
 
@@ -681,7 +692,14 @@ export async function getVerification(
   const visit = await prisma.visit.findUnique({
     where: { id: BigInt(visitId) },
     include: {
-      restaurant: { select: { id: true, name: true, category: { select: { name: true } } } },
+      restaurant: {
+        select: {
+          id: true,
+          name: true,
+          categoryDetail: true,
+          category: { select: { name: true } },
+        },
+      },
       visitReceiptItems: { orderBy: { id: 'asc' } },
       review: { select: { id: true } },
     },
@@ -737,7 +755,7 @@ export async function getVerification(
             distanceM: visit.checkinDistanceM,
             allowedM: ALLOWED_DISTANCE_M,
             checkedAt: toKstIsoOrNull(visit.checkinAt),
-            ...stayView(visit.checkinAt, now),
+            ...stayView(visit.checkinAt, now, staySecFor(visit.restaurant)),
           }
         : null,
     receiptImageUrl,
