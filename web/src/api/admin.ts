@@ -187,3 +187,49 @@ export const changeMemberStatus = (userId: number, status: 'ACTIVE' | 'SUSPENDED
   api.patch<{ userId: number; status: 'ACTIVE' | 'SUSPENDED' }>(`/admin/members/${userId}/status`, {
     status,
   });
+
+export type RestaurantRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** ADMIN-19 가게 제보 하나 */
+export type AdminRestaurantRequest = {
+  requestId: number;
+  status: RestaurantRequestStatus;
+  user: { userId: number; nickname: string | null };
+  kakaoPlaceId: string | null;
+  name: string;
+  categoryId: number;
+  categoryName: string;
+  roadAddress: string;
+  businessHours: Record<string, { open: string; close: string }[]> | null;
+  menu: string | null;
+  memo: string | null;
+  /** 가게(간판) 사진 (잠깐 볼 수 있는 주소) */
+  photoUrl: string | null;
+  lat: number;
+  lng: number;
+  restaurantId: number | null;
+  rejectReason: string | null;
+  reviewedAt: string | null;
+  requestedAt: string;
+};
+
+/** ADMIN-19 가게 제보 목록 (확인 대기는 오래된 순) */
+export const getRestaurantRequests = (query: {
+  status: RestaurantRequestStatus;
+  page?: number;
+  size?: number;
+}) => api.get<Page<AdminRestaurantRequest>>('/admin/restaurant-requests', query);
+
+/** ADMIN-20 가게 제보 처리: 등록(이름 등을 고쳐서) 또는 반려 */
+export const reviewRestaurantRequest = (
+  requestId: number,
+  body:
+    | { action: 'APPROVE'; name?: string; categoryId?: number; roadAddress?: string }
+    | { action: 'REJECT'; rejectReason: string },
+) =>
+  api.patch<{
+    requestId: number;
+    status: 'APPROVED' | 'REJECTED';
+    restaurantId: number | null;
+    rewardPoint: number;
+  }>(`/admin/restaurant-requests/${requestId}`, body);

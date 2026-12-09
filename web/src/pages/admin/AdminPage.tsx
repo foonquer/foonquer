@@ -27,6 +27,7 @@ import { usePaged } from '../../lib/usePaged';
 import { listError, moreError } from './AdminCommon';
 import { Faqs, Notices, Terms } from './AdminContent';
 import { Members } from './AdminMembers';
+import { RestaurantRequests } from './AdminRestaurantRequests';
 import styles from './Admin.module.css';
 import { StarIcon } from '../../components/StarRating';
 
@@ -63,6 +64,7 @@ const ACTIONS: Record<ReportAction, { label: string; effect: string }> = {
 const TABS = [
   ['reports', '신고', Reports],
   ['inquiries', '1:1 문의', Inquiries],
+  ['restaurant-requests', '가게 제보', RestaurantRequests],
   ['notices', '공지', Notices],
   ['faqs', 'FAQ', Faqs],
   ['terms', '약관', Terms],
@@ -71,7 +73,7 @@ const TABS = [
 
 /**
  * 운영 관리 /admin?tab=… — 신고 처리(ADMIN-01·02), 1:1 문의 답변(ADMIN-08·09),
- * 공지·FAQ(ADMIN-10~13·17·18), 약관 새 버전(ADMIN-14), 회원(ADMIN-15·16). 운영자만
+ * 가게 제보(ADMIN-19·20), 공지·FAQ(ADMIN-10~13·17·18), 약관 새 버전(ADMIN-14), 회원(ADMIN-15·16). 운영자만
  */
 export function AdminPage() {
   const [params, setParams] = useSearchParams();

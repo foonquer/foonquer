@@ -308,11 +308,31 @@ describe('MAP-03 GET /map/nearby-places — 누른 자리 근처 음식점', () 
     const res = await nearby(me.id, { ...tap, radiusM: '80' });
     expect(res.status).toBe(200);
     expect(res.body.data.items).toEqual([
-      { name: '골목포차', restaurantId: null, categoryName: null },
-      { name: '모퉁이카페', restaurantId: Number(cafe.id), categoryName: '중식' },
-      { name: '쌀국수집', restaurantId: Number(pho.id), categoryName: '한식' },
-      { name: '분식나라', restaurantId: null, categoryName: null },
-      { name: '국밥천국', restaurantId: null, categoryName: null },
+      {
+        name: '골목포차',
+        restaurantId: null,
+        kakaoPlaceId: expect.any(String),
+        categoryName: null,
+      },
+      {
+        name: '모퉁이카페',
+        restaurantId: Number(cafe.id),
+        kakaoPlaceId: null,
+        categoryName: '중식',
+      },
+      { name: '쌀국수집', restaurantId: Number(pho.id), kakaoPlaceId: null, categoryName: '한식' },
+      {
+        name: '분식나라',
+        restaurantId: null,
+        kakaoPlaceId: expect.any(String),
+        categoryName: null,
+      },
+      {
+        name: '국밥천국',
+        restaurantId: null,
+        kakaoPlaceId: expect.any(String),
+        categoryName: null,
+      },
     ]);
     const calls = kakaoCalls(fetchMock, '/v2/local/search/category.json');
     expect(calls.map((c) => c.get('category_group_code')).sort()).toEqual(['CE7', 'FD6']);
@@ -331,7 +351,12 @@ describe('MAP-03 GET /map/nearby-places — 누른 자리 근처 음식점', () 
 
     const res = await nearby(me.id);
     expect(res.body.data.items).toEqual([
-      { name: '옛날손칼국수', restaurantId: Number(shop.id), categoryName: '한식' },
+      {
+        name: '옛날손칼국수',
+        restaurantId: Number(shop.id),
+        kakaoPlaceId: null,
+        categoryName: '한식',
+      },
     ]);
     const saved = await prisma.restaurant.findUniqueOrThrow({ where: { id: shop.id } });
     expect(saved.kakaoPlaceId).toBe('333');
@@ -350,7 +375,12 @@ describe('MAP-03 GET /map/nearby-places — 누른 자리 근처 음식점', () 
     foodOnly(place('888', '옛날손칼국수 본점', 4));
     const res = await nearby(me.id);
     expect(res.body.data.items).toEqual([
-      { name: '옛날손칼국수 본점', restaurantId: null, categoryName: null },
+      {
+        name: '옛날손칼국수 본점',
+        restaurantId: null,
+        kakaoPlaceId: expect.any(String),
+        categoryName: null,
+      },
     ]);
     const linked = await prisma.restaurant.findMany({ where: { kakaoPlaceId: '888' } });
     expect(linked).toHaveLength(0);
@@ -374,7 +404,12 @@ describe('MAP-03 GET /map/nearby-places — 누른 자리 근처 음식점', () 
 
     const res = await nearby(me.id);
     expect(res.body.data.items).toEqual([
-      { name: '골목포차', restaurantId: null, categoryName: null },
+      {
+        name: '골목포차',
+        restaurantId: null,
+        kakaoPlaceId: expect.any(String),
+        categoryName: null,
+      },
     ]);
   });
 
@@ -396,8 +431,8 @@ describe('MAP-03 GET /map/nearby-places — 누른 자리 근처 음식점', () 
     await createRestaurant({ name: '반경밖', ...at(40, 0) });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const fromDb = [
-      { name: '가까운집', restaurantId: Number(near.id), categoryName: '한식' },
-      { name: '조금먼집', restaurantId: Number(next.id), categoryName: '중식' },
+      { name: '가까운집', restaurantId: Number(near.id), kakaoPlaceId: null, categoryName: '한식' },
+      { name: '조금먼집', restaurantId: Number(next.id), kakaoPlaceId: null, categoryName: '중식' },
     ];
 
     stubKakao({ category: () => 500 });
@@ -415,7 +450,7 @@ describe('MAP-03 GET /map/nearby-places — 누른 자리 근처 음식점', () 
     const res = await nearby(me.id);
     expect(res.status).toBe(200);
     expect(res.body.data.items).toEqual([
-      { name: '가까운집', restaurantId: Number(near.id), categoryName: '한식' },
+      { name: '가까운집', restaurantId: Number(near.id), kakaoPlaceId: null, categoryName: '한식' },
     ]);
   });
 

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { z } from 'zod';
 import { getAuthUser, requireAuth } from '../../common/auth/require-auth';
 import { validate } from '../../common/middlewares/validate';
-import { ok } from '../../common/response';
+import { created, ok } from '../../common/response';
 import { type RestaurantSearchQuery, restaurantSearchQuery } from '../search/search.schema';
 import { searchRestaurants } from '../search/search.service';
 import {
@@ -10,6 +10,8 @@ import {
   restaurantLocationQuery,
   restaurantParams,
 } from './restaurant.schema';
+import { type RestaurantRequestBody, restaurantRequestBody } from './restaurant-request.schema';
+import { submitRestaurantRequest } from './restaurant-request.service';
 import { getRestaurantDetail, getRestaurantPreview } from './restaurant.service';
 
 /** /api/v1/restaurants */
@@ -27,6 +29,18 @@ restaurantRouter.get(
       req.query as unknown as RestaurantSearchQuery,
     );
     ok(res, data, message);
+  },
+);
+
+// REST-03 가게 정보 제보 (먹장깨기에 없는 가게, 운영자가 확인 후 등록)
+restaurantRouter.post(
+  '/requests',
+  requireAuth(),
+  validate({ body: restaurantRequestBody }),
+  async (req, res) => {
+    const { userId } = getAuthUser(req);
+    const data = await submitRestaurantRequest(userId, req.body as RestaurantRequestBody);
+    created(res, data, '가게 정보를 알려 줘서 고마워요. 확인하고 등록되면 알려 드릴게요.');
   },
 );
 

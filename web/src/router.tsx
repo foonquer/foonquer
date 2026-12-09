@@ -36,6 +36,7 @@ import { ProfileSetupPage } from './pages/profile-setup/ProfileSetupPage';
 import { RecommendationListPage } from './pages/recommendations/RecommendationListPage';
 import { RecommendationsPage } from './pages/recommendations/RecommendationsPage';
 import { SituationPage } from './pages/recommendations/SituationPage';
+import { RestaurantRequestPage } from './pages/restaurant/RestaurantRequestPage';
 import { RestaurantDetailPage } from './pages/restaurant/RestaurantDetailPage';
 import { ConqueredPage } from './pages/review/ConqueredPage';
 import { CrewInvitationPage, CrewJoinPage } from './pages/crew/CrewInvitationPage';
@@ -117,6 +118,7 @@ export const routes: RouteObject[] = [
             ],
           },
           { path: '/search', element: <SearchPage /> }, // ?keyword= | ?categoryId=&category=
+          { path: '/restaurants/request', element: <RestaurantRequestPage /> },
           { path: '/restaurants/:restaurantId', element: <RestaurantDetailPage /> },
           { path: '/restaurants/:restaurantId/mapae-report', element: <MapaeReportPage /> },
           { path: '/restaurants/:restaurantId/mapae-objection', element: <MapaeObjectionPage /> },

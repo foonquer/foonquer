@@ -10,6 +10,38 @@ export const RestaurantError = defineErrors({
   },
   INVALID_CATEGORY: { status: 400, code: 'INVALID_CATEGORY', message: '없는 카테고리예요.' },
 
+  // 가게 정보 제보 (REST-03, ADMIN-19·20)
+  RESTAURANT_ALREADY_EXISTS: {
+    status: 409,
+    code: 'RESTAURANT_ALREADY_EXISTS',
+    message: '이미 먹장깨기에 있는 가게예요.',
+  },
+  RESTAURANT_REQUEST_DUPLICATE: {
+    status: 409,
+    code: 'RESTAURANT_REQUEST_DUPLICATE',
+    message: '이미 제보한 가게예요. 확인하면 알려 드릴게요.',
+  },
+  RESTAURANT_REQUEST_TOO_MANY: {
+    status: 429,
+    code: 'RESTAURANT_REQUEST_TOO_MANY',
+    message: '가게 제보는 하루 10번까지 할 수 있어요.',
+  },
+  RESTAURANT_REQUEST_OUTSIDE_SEOUL: {
+    status: 400,
+    code: 'RESTAURANT_REQUEST_OUTSIDE_SEOUL',
+    message: '지금은 서울 가게만 제보할 수 있어요.',
+  },
+  RESTAURANT_REQUEST_NOT_FOUND: {
+    status: 404,
+    code: 'RESTAURANT_REQUEST_NOT_FOUND',
+    message: '가게 제보를 찾을 수 없어요.',
+  },
+  RESTAURANT_REQUEST_ALREADY_REVIEWED: {
+    status: 409,
+    code: 'RESTAURANT_REQUEST_ALREADY_REVIEWED',
+    message: '이미 처리한 제보예요.',
+  },
+
   // 지도 (MAP-01)
   INVALID_MAP_BOUNDS: {
     status: 400,

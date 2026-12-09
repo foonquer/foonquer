@@ -2,7 +2,8 @@
 
 import { api, ApiError } from '../lib/api';
 
-export type UploadPurpose = 'REVIEW' | 'RECEIPT' | 'SITE_PHOTO' | 'INQUIRY' | 'MAPAE';
+export type UploadPurpose =
+  'REVIEW' | 'RECEIPT' | 'SITE_PHOTO' | 'INQUIRY' | 'MAPAE' | 'STORE_REQUEST';
 
 type UploadUrl = {
   uploadUrl: string;

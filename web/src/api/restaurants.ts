@@ -53,8 +53,30 @@ export const getMapRestaurants = (query: Bounds & { mineOnly?: boolean }, signal
 export type NearbyPlace = {
   name: string;
   restaurantId: number | null;
+  /** 먹장깨기에 없는 카카오 가게의 장소 ID (가게 정보 제보에 같이 보낸다) */
+  kakaoPlaceId: string | null;
   categoryName: string | null;
 };
+
+/** 영업시간: 요일(mon~sun)별 영업 구간, 24시간제 "HH:MM". 빈 배열은 휴무 */
+export type BusinessDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export type BusinessHours = Partial<Record<BusinessDay, { open: string; close: string }[]>>;
+
+/** REST-03 가게 정보 제보 (먹장깨기에 없는 가게, 운영자가 확인 후 등록) */
+export type RestaurantRequestInput = {
+  kakaoPlaceId?: string;
+  name: string;
+  categoryId: number;
+  roadAddress: string;
+  businessHours?: BusinessHours;
+  menu?: string;
+  memo?: string;
+  photoKey?: string;
+  lat: number;
+  lng: number;
+};
+export const submitRestaurantRequest = (body: RestaurantRequestInput) =>
+  api.call<{ requestId: number; status: 'PENDING' }>('POST', '/restaurants/requests', { body });
 
 /** MAP-03 누른 자리 근처 음식점, 가까운 순 5곳까지 (카카오 음식점·카페 기준) */
 export const getNearbyPlaces = (query: Coords & { radiusM: number }, signal?: AbortSignal) =>
