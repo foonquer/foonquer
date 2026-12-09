@@ -798,6 +798,9 @@ describe('방문 인증', () => {
       expect(timer).toHaveTextContent('10:00');
       expect(timer).toHaveTextContent('식사 후 10분 뒤에 인증할 수 있어요');
       expect(screen.getByLabelText('음식 사진 고르기')).toBeDisabled();
+      // 카메라로 바로 찍기도 같이 막고, 열리면 카메라(capture)로 연다
+      expect(screen.getByLabelText('음식 사진 찍기')).toBeDisabled();
+      expect(screen.getByLabelText('음식 사진 찍기')).toHaveAttribute('capture', 'environment');
 
       // 나갔다 오면 처음(10:00)부터가 아니라 서버가 준 남은 시간
       await act(() => router.navigate('/visits/new'));

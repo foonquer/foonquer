@@ -330,7 +330,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  height: 320px;
+  height: 220px;
   border: 1.5px dashed var(--mk-line-strong);
   border-radius: 22px;
   background: var(--mk-white);
@@ -340,6 +340,26 @@
 }
 
 .picker[data-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 카메라로 바로 찍기 */
+.camera {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--mk-green);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--mk-white);
+  cursor: pointer;
+}
+
+.camera[data-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
 }
