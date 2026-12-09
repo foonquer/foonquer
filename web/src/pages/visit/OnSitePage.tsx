@@ -563,7 +563,7 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
               2,
               step.unclear
                 ? '사진을 확인하기 어려워요'
-                : '갤러리에서 음식이나 식사 장면 사진을 골라주세요',
+                : '음식이나 식사 장면을 찍거나 갤러리에서 골라주세요',
             )}
             {!step.unclear && (
               <p className={styles.until}>
@@ -580,8 +580,8 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
                   음식이 선명하게 보이지 않아요
                 </p>
                 <p className={styles.statusText}>
-                  이 가게에서 찍은, 음식이나 식사 장면이 잘 보이는 사진을 갤러리에서 다시
-                  골라주세요.
+                  음식이나 식사 장면이 잘 보이게 다시 찍거나, 이 가게에서 찍은 사진을 갤러리에서
+                  다시 골라주세요.
                 </p>
               </div>
             )}
@@ -600,7 +600,7 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
                 onClick={() => setStep({ kind: 'photo', check: step.check })}
                 disabled={busy}
               >
-                다시 고르기
+                다시 찍기·고르기
               </Button>
               <Button onClick={() => confirmPhoto(step.check, step.photo)} disabled={busy}>
                 {busy ? '사진을 올리는 중…' : '이 사진 사용하기'}
@@ -694,11 +694,25 @@ function PhotoPicker({
           </span>
         </div>
       )}
+      {/* 카메라로 바로 찍기 (폰에서 capture로 카메라가 열린다) */}
+      <label className={styles.camera} data-disabled={waiting}>
+        <span aria-hidden="true">📷</span>
+        <span>카메라로 바로 찍기</span>
+        <input
+          type="file"
+          accept={IMAGE_ACCEPT}
+          capture="environment"
+          hidden
+          disabled={waiting}
+          aria-label="음식 사진 찍기"
+          onChange={(e) => onPick(e.target.files)}
+        />
+      </label>
       <label className={styles.picker} data-disabled={waiting}>
         <span aria-hidden="true">＋</span>
         <span>
           {waiting
-            ? '남은 시간이 지나면 사진을 고를 수 있어요'
+            ? '남은 시간이 지나면 사진을 찍거나 고를 수 있어요'
             : '탭해서 갤러리에서 사진을 골라주세요'}
         </span>
         <input
