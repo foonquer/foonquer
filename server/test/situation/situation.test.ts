@@ -288,10 +288,11 @@ describe('POST /recommendations/situation', () => {
     // 인증 리뷰 4개 → 후보 아님
     await shop(Array(4).fill('부모님과 조용히'), { name: '리뷰 적은 집' });
 
+    // 웹은 내 위치를 JSON 숫자로 같이 보낸다
     const res = await request(app)
       .post('/api/v1/recommendations/situation')
       .set('Authorization', bearer(me.id))
-      .send({ conditions: PARENTS });
+      .send({ conditions: PARENTS, lat: 37.5617, lng: 126.8545 });
 
     expect(res.status).toBe(200);
     const { data } = res.body;
