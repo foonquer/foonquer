@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { getHomeSummary } from '../../api/home';
 import { getCurrentQuests } from '../../api/quests';
 import {
@@ -24,7 +24,6 @@ import { EmptyState, Loading } from '../../components/StateViews';
 import { useToast } from '../../components/Toast';
 import { ApiError, errorMessage } from '../../lib/api';
 import { metersBetween } from '../../lib/geo';
-import { eunNeun } from '../../lib/korean';
 import type { Coords } from '../../lib/geolocation';
 import { SEOUL_CENTER, useViewRegion } from '../../lib/region';
 import { useAsync } from '../../lib/useAsync';
@@ -35,6 +34,7 @@ import { wearingOf } from '../../lib/wearing';
 import { NearbySheet } from './NearbySheet';
 import { PreviewSheet } from './PreviewSheet';
 import { markQuestsSeen } from '../../lib/quest';
+import type { RestaurantRequestState } from '../../lib/restaurantRequest';
 import { QuestButton, QuestSheet } from './QuestSheet';
 import styles from './HomePage.module.css';
 
@@ -97,6 +97,9 @@ export function HomePage() {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const request = useRef<AbortController>(undefined);
   const tapRequest = useRef<AbortController>(undefined);
+  /** 마지막으로 누른 자리 (가게 정보 제보 좌표) */
+  const tapPoint = useRef<Coords | null>(null);
+  const navigate = useNavigate();
   const viewBounds = useRef<Bounds>(undefined);
 
   // 내 위치 먹깨비: 권한을 이미 허용했으면 바로, 아니면 내 위치 버튼을 누르면 위치를 계속 받는다
@@ -197,10 +200,11 @@ export function HomePage() {
         // 응답이 이미 와 있던 이전 요청은 abort로 못 막으니 결과를 버린다
         if (controller.signal.aborted) return;
         const [only] = items;
+        tapPoint.current = point;
         if (!only) toast('이 자리에서 가게를 찾지 못했어요');
-        else if (items.length > 1) setNearby(items);
-        else if (only.restaurantId !== null) setSelectedId(only.restaurantId);
-        else toast(`${eunNeun(only.name)} 아직 먹장깨기에 없는 가게예요`);
+        else if (only.restaurantId !== null && items.length === 1) setSelectedId(only.restaurantId);
+        // 먹장깨기에 없는 가게 하나만 있어도 시트를 띄워 정보를 알려 줄 수 있게 한다
+        else setNearby(items);
       } catch (err) {
         if (!controller.signal.aborted) toast(errorMessage(err));
       }
@@ -219,6 +223,22 @@ export function HomePage() {
 
   const closePreview = useCallback(() => setSelectedId(null), []);
   const closeNearby = useCallback(() => setNearby(null), []);
+  const requestNearby = useCallback(
+    (place: NearbyPlace) => {
+      setNearby(null);
+      const at = tapPoint.current;
+      if (!at) return;
+      navigate('/restaurants/request', {
+        state: {
+          name: place.name,
+          kakaoPlaceId: place.kakaoPlaceId,
+          lat: at.lat,
+          lng: at.lng,
+        } satisfies RestaurantRequestState,
+      });
+    },
+    [navigate],
+  );
   const pickNearby = useCallback((restaurantId: number) => {
     setNearby(null);
     setSelectedId(restaurantId);
@@ -339,7 +359,12 @@ export function HomePage() {
         </Link>
       </section>
 
-      <NearbySheet places={nearby} onPick={pickNearby} onClose={closeNearby} />
+      <NearbySheet
+        places={nearby}
+        onPick={pickNearby}
+        onRequest={requestNearby}
+        onClose={closeNearby}
+      />
       <PreviewSheet restaurantId={selectedId} coords={live ?? coords} onClose={closePreview} />
       <RegionSelectSheet open={regionOpen} onClose={() => setRegionOpen(false)} />
       {quests.data && (

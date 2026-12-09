@@ -7,6 +7,17 @@ import { validate } from '../../common/middlewares/validate';
 import { created, ok } from '../../common/response';
 import { prisma } from '../../lib/prisma';
 import {
+  type RestaurantRequestListQuery,
+  restaurantRequestListQuery,
+  restaurantRequestParams,
+  type RestaurantRequestReviewBody,
+  restaurantRequestReviewBody,
+} from '../restaurant/restaurant-request.schema';
+import {
+  listRestaurantRequests,
+  reviewRestaurantRequest,
+} from '../restaurant/restaurant-request.service';
+import {
   answerInquiry,
   createFaq,
   createNotice,
@@ -133,6 +144,34 @@ adminRouter.patch(
   async (req, res) => {
     const { mapaeId } = params<typeof mapaeParams>(req);
     ok(res, await releaseMapae(mapaeId, req.body as MapaeReleaseBody), '마패를 해제했어요.');
+  },
+);
+
+// ADMIN-19 가게 제보 목록
+adminRouter.get(
+  '/restaurant-requests',
+  validate({ query: restaurantRequestListQuery }),
+  async (req, res) => {
+    ok(
+      res,
+      await listRestaurantRequests(req.query as unknown as RestaurantRequestListQuery),
+      '가게 제보 목록을 조회했어요.',
+    );
+  },
+);
+
+// ADMIN-20 가게 제보 처리 (등록 / 반려)
+adminRouter.patch(
+  '/restaurant-requests/:requestId',
+  validate({ params: restaurantRequestParams, body: restaurantRequestReviewBody }),
+  async (req, res) => {
+    const { requestId } = params<typeof restaurantRequestParams>(req);
+    const body = req.body as RestaurantRequestReviewBody;
+    ok(
+      res,
+      await reviewRestaurantRequest(BigInt(requestId), body),
+      body.action === 'APPROVE' ? '가게를 등록했어요.' : '제보를 반려했어요.',
+    );
   },
 );
 

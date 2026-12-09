@@ -500,4 +500,68 @@ describe('운영 관리', () => {
     expect(last?.query.get('photoPurgePending')).toBe('true');
     expect(last?.query.get('status')).toBeNull();
   });
+
+  it('가게 제보: 이름을 고쳐 등록하면 고친 이름만 보내고 등록으로 바뀐다. 반려는 사유가 있어야', async () => {
+    const request = {
+      requestId: 7,
+      status: 'PENDING',
+      user: { userId: 3, nickname: '먹깨비' },
+      kakaoPlaceId: '777',
+      name: '골목포차',
+      categoryId: 5,
+      categoryName: '분식',
+      roadAddress: '서울 강서구 양천로 1',
+      businessHours: {
+        mon: [{ open: '11:00', close: '21:00' }],
+        tue: [{ open: '11:00', close: '21:00' }],
+        wed: [{ open: '11:00', close: '21:00' }],
+        thu: [{ open: '11:00', close: '21:00' }],
+        fri: [{ open: '11:00', close: '21:00' }],
+        sat: [{ open: '11:00', close: '21:00' }],
+        sun: [],
+      },
+      menu: '떡볶이',
+      memo: null,
+      photoUrl: null,
+      lat: 37.56,
+      lng: 126.85,
+      restaurantId: null,
+      rejectReason: null,
+      reviewedAt: null,
+      requestedAt: '2026-12-09T13:00:00+09:00',
+    };
+    const server = mockApi({
+      'GET /admin/restaurant-requests': ok(page([request])),
+      'PATCH /admin/restaurant-requests/:id': ok({
+        requestId: 7,
+        status: 'APPROVED',
+        restaurantId: 55,
+        rewardPoint: 50,
+      }),
+    });
+    renderRoute('/admin?tab=restaurant-requests');
+    const card = await screen.findByRole('article', { name: '가게 제보 7' });
+    expect(within(card).getByText(/11:00~21:00 · 일 휴무/)).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: '카카오맵에서 보기' })).toHaveAttribute(
+      'href',
+      'https://place.map.kakao.com/777',
+    );
+    expect(within(card).getByRole('button', { name: '반려' })).toBeDisabled();
+
+    fireEvent.change(within(card).getByLabelText('등록할 이름'), {
+      target: { value: '골목포차 가양점' },
+    });
+    fireEvent.click(within(card).getByRole('button', { name: '등록 (+50P)' }));
+    await waitFor(() =>
+      expect(server.calls('PATCH /admin/restaurant-requests/:id')).toHaveLength(1),
+    );
+    expect(server.calls('PATCH /admin/restaurant-requests/:id')[0].body).toEqual({
+      action: 'APPROVE',
+      name: '골목포차 가양점',
+    });
+    expect(await within(card).findByRole('link', { name: '등록된 가게 보기 ›' })).toHaveAttribute(
+      'href',
+      '/restaurants/55',
+    );
+  });
 });

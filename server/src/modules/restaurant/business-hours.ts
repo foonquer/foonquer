@@ -9,7 +9,8 @@ type Day = (typeof DAYS)[number];
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$|^24:00$/);
 const interval = z.object({ open: time, close: time });
-const schema = z.object(
+/** 영업시간 입력 형식 (가게 제보 등에서 그대로 받는다) */
+export const businessHoursSchema = z.object(
   Object.fromEntries(DAYS.map((d) => [d, z.array(interval).optional()])) as Record<
     Day,
     z.ZodOptional<z.ZodArray<typeof interval>>
@@ -29,7 +30,7 @@ function minutes(hhmm: string) {
 /** DB 값을 응답 형식(mon~sun 7개 키)으로. 형식이 맞지 않으면 null (화면에서 숨김) */
 export function parseBusinessHours(value: unknown): BusinessHours | null {
   if (value === null || value === undefined) return null;
-  const parsed = schema.safeParse(value);
+  const parsed = businessHoursSchema.safeParse(value);
   if (!parsed.success) return null;
   const hours = {} as BusinessHours;
   for (const day of ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const) {

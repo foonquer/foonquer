@@ -11,6 +11,8 @@ export const UPLOAD_PURPOSES = {
   INQUIRY: { folder: 'inquiry', bucket: 'private' },
   /** 마패 제보: 가게의 리뷰 이벤트 안내문 사진 */
   MAPAE: { folder: 'mapae', bucket: 'private' },
+  /** 가게 정보 제보: 가게(간판) 사진 */
+  STORE_REQUEST: { folder: 'store', bucket: 'private' },
 } as const satisfies Record<string, { folder: string; bucket: BucketKind }>;
 
 export type UploadPurpose = keyof typeof UPLOAD_PURPOSES;

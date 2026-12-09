@@ -185,15 +185,22 @@ export async function findNearbyPlaces(q: NearbyPlacesQuery) {
     console.error('카카오 근처 음식점 찾기 실패', err);
   }
 
-  const found: { name: string; restaurantId: bigint | null }[] = [];
+  const found: { name: string; restaurantId: bigint | null; kakaoPlaceId: string | null }[] = [];
   if (places.length > 0) {
     // 하나씩 차례로 잇는다: 앞 장소가 저장한 장소 ID 덕분에 같은 우리 가게를 두 장소에 잇지 않는다
     for (const place of places) {
-      found.push({ name: place.place_name, restaurantId: await restaurantForPlace(place) });
+      const restaurantId = await restaurantForPlace(place);
+      // 먹장깨기에 없는 가게는 카카오 장소 ID를 같이 줘서 가게 정보 제보(REST-03)에 쓰게 한다
+      found.push({
+        name: place.place_name,
+        restaurantId,
+        kakaoPlaceId: restaurantId === null ? place.id : null,
+      });
     }
   } else {
     const rows = await nearbyRestaurants(q.lat, q.lng, q.radiusM, Prisma.empty, MAX_NEARBY_PLACES);
-    for (const r of rows) found.push({ name: r.name, restaurantId: BigInt(r.id) });
+    for (const r of rows)
+      found.push({ name: r.name, restaurantId: BigInt(r.id), kakaoPlaceId: null });
   }
 
   const ids = found.flatMap((f) => (f.restaurantId === null ? [] : [f.restaurantId]));
@@ -206,6 +213,7 @@ export async function findNearbyPlaces(q: NearbyPlacesQuery) {
     items: found.map((f) => ({
       name: f.name,
       restaurantId: f.restaurantId,
+      kakaoPlaceId: f.kakaoPlaceId,
       categoryName:
         f.restaurantId === null ? null : (categoryOf.get(f.restaurantId.toString()) ?? null),
     })),

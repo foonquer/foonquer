@@ -98,6 +98,7 @@ model Member {
   inquiries               Inquiry[]
   reports                 Report[]
   mapaeReports            MapaeReport[]
+  restaurantRequests      RestaurantRequest[]
   blockerMemberBlocks     MemberBlock[]             @relation("member_block_blocker_id")
   blockedMemberBlocks     MemberBlock[]             @relation("member_block_blocked_id")
   trustTempLogs           TrustTempLog[]            @relation("trust_temp_log_user_id")
@@ -302,6 +303,7 @@ model Category {
   sortOrder   Int                       @default(0) @map("sort_order") @db.TinyInt
   restaurants Restaurant[]
   preferredBy MemberPreferredCategory[]
+  requests    RestaurantRequest[]
 
   @@map("category")
 }
@@ -356,6 +358,7 @@ model Restaurant {
   crewConquests    CrewConquest[]
   crewQuests       CrewQuest[]
   crewQuestEntries CrewQuestEntry[]
+  requests         RestaurantRequest[]
 
   @@index([sigunguId, categoryId], map: "restaurant_sigungu_category_idx")
   @@index([regionId, categoryId], map: "restaurant_region_category_idx")
@@ -398,6 +401,44 @@ model RestaurantMapae {
 
 /// 마패 제보 (2026-11-17). 가게에서 앱 카메라로 찍은 리뷰 이벤트 안내 사진 + 그때 내 위치(가게 100m 안).
 /// 30일 안에 서로 다른 방문자 2명이 제보하면 마패를 자동으로 붙이고(restaurant_mapae.granted_by = auto:report) 제보자마다 +50P(MAPAE_REPORT)
+/// 가게 정보 제보 (2026-12-09). 공공데이터로 가져오지 못한 가게(지도에서 "먹장깨기에 없어요")를 사용자가 알려 준다.
+/// 운영자가 확인해서 맞으면 restaurant를 만들고(또는 이미 있는 가게에 잇고) 제보자에게 +50P(RESTAURANT_REQUEST)와 알림
+model RestaurantRequest {
+  id            BigInt      @id @default(autoincrement())
+  userId        BigInt      @map("user_id")
+  /// 지도에서 누른 카카오 장소 ID (있을 때) — 등록하면 restaurant.kakao_place_id로 잇는다
+  kakaoPlaceId  String?     @map("kakao_place_id") @db.VarChar(20)
+  name          String      @db.VarChar(100)
+  categoryId    Int         @map("category_id")
+  roadAddress   String      @map("road_address") @db.VarChar(255)
+  /// 영업시간 (선택) — restaurant.business_hours와 같은 형식
+  businessHours Json?       @map("business_hours")
+  /// 대표 메뉴 (선택)
+  menu          String?     @db.VarChar(100)
+  /// 한 줄 메모 (선택)
+  memo          String?     @db.VarChar(200)
+  /// 가게(간판) 사진 스토리지 key (선택, private, store/ 폴더)
+  photoKey      String?     @map("photo_key") @db.VarChar(255)
+  /// 지도에서 누른 자리 — 등록할 때 가게 좌표로 쓴다 (운영자가 고칠 수 있다)
+  lat           Decimal     @db.Decimal(10, 7)
+  lng           Decimal     @db.Decimal(10, 7)
+  /// P 확인 대기 / A 등록 / R 반려
+  status        String      @default("P") @db.Char(1)
+  /// 등록된(또는 이어진) 가게
+  restaurantId  BigInt?     @map("restaurant_id")
+  rejectReason  String?     @map("reject_reason") @db.VarChar(255)
+  reviewedAt    DateTime?   @map("reviewed_at")
+  regDate       DateTime    @default(now()) @map("reg_date")
+  user          Member      @relation(fields: [userId], references: [id])
+  category      Category    @relation(fields: [categoryId], references: [id])
+  restaurant    Restaurant? @relation(fields: [restaurantId], references: [id])
+
+  @@index([status, regDate], map: "restaurant_request_status_idx")
+  @@index([userId, regDate], map: "restaurant_request_user_idx")
+  @@index([kakaoPlaceId], map: "restaurant_request_kakao_idx")
+  @@map("restaurant_request")
+}
+
 model MapaeReport {
   id           BigInt           @id @default(autoincrement())
   restaurantId BigInt           @map("restaurant_id")

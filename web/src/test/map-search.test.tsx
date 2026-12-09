@@ -280,9 +280,19 @@ describe('홈 지도 (MAP-01·02)', () => {
       fireEvent.click(map, { clientX: 200, clientY: 300 });
     }
 
-    type Place = { name: string; restaurantId: number | null; categoryName: string | null };
+    type Place = {
+      name: string;
+      restaurantId: number | null;
+      kakaoPlaceId: string | null;
+      categoryName: string | null;
+    };
     const place = (name: string, restaurantId: number | null, categoryName: string | null = null) =>
-      ({ name, restaurantId, categoryName }) satisfies Place;
+      ({
+        name,
+        restaurantId,
+        kakaoPlaceId: restaurantId === null ? '777' : null,
+        categoryName,
+      }) satisfies Place;
 
     /** 내 가게 핀(MAP-01 mineOnly)과 누른 자리 근처 음식점(MAP-03) */
     const mapApi = (items: Place[]) => ({
@@ -294,7 +304,7 @@ describe('홈 지도 (MAP-01·02)', () => {
       'GET /map/nearby-places': ok({ items }),
     });
 
-    it('근처 음식점을 띄우고 고르면 미리보기. 먹장깨기에 없는 곳은 고를 수 없다. 반경은 지도 가로의 8%', async () => {
+    it('근처 음식점을 띄우고 고르면 미리보기. 먹장깨기에 없는 곳은 정보를 알려 줄 수 있다. 반경은 지도 가로의 8%', async () => {
       const server = mockApi({
         ...regionApi,
         ...mapApi([
@@ -312,11 +322,10 @@ describe('홈 지도 (MAP-01·02)', () => {
       const sheet = await screen.findByRole('dialog', { name: '이 근처 음식점' });
       const rows = within(sheet).getAllByRole('listitem');
       expect(rows.map((r) => r.textContent)).toEqual([
-        '골목포차먹장깨기에 없어요',
+        '골목포차먹장깨기에 없어요 · 알려주기',
         '옆집국밥한식',
         '모퉁이카페카페',
       ]);
-      expect(within(rows[0]).queryByRole('button')).not.toBeInTheDocument();
       expect(server.calls('GET /restaurants/:id/preview')).toHaveLength(0);
 
       const [tap] = server.calls('GET /map/nearby-places');
@@ -352,16 +361,55 @@ describe('홈 지도 (MAP-01·02)', () => {
       expect(screen.queryByRole('dialog', { name: '이 근처 음식점' })).not.toBeInTheDocument();
     });
 
-    it('1곳뿐인데 아직 먹장깨기에 없는 가게면 이름으로 알려 준다', async () => {
-      mockApi({ ...regionApi, ...mapApi([place('골목포차', null)]) });
+    it('먹장깨기에 없는 가게를 누르면 이름·장소 ID·누른 자리를 넣어 가게 정보 제보로 간다', async () => {
+      const server = mockApi({
+        ...regionApi,
+        ...mapApi([place('골목포차', null)]),
+        'POST /restaurants/requests': ok(
+          { requestId: 1, status: 'PENDING' },
+          '가게 정보를 알려 줘서 고마워요. 확인하고 등록되면 알려 드릴게요.',
+        ),
+      });
       renderRoute('/');
       await screen.findByRole('button', { name: '내가찜한집 (미정복)' });
 
+      // 1곳뿐이어도 시트를 띄워 알려 줄 수 있게 한다
       await tapMapCenter();
+      const sheet = await screen.findByRole('dialog', { name: '이 근처 음식점' });
+      fireEvent.click(within(sheet).getByRole('button', { name: /골목포차/ }));
+
+      expect(await screen.findByText('먹장깨기에 아직 없는 가게예요')).toBeInTheDocument();
+      expect(screen.getByLabelText('가게 이름')).toHaveValue('골목포차');
+      const send = screen.getByRole('button', { name: '제보하기' });
+      expect(send).toBeDisabled();
+      fireEvent.click(screen.getByRole('radio', { name: '분식' }));
+      fireEvent.change(screen.getByLabelText('도로명 주소'), {
+        target: { value: '서울 강서구 양천로 1' },
+      });
+      fireEvent.change(screen.getByLabelText('여는 시각'), { target: { value: '11:00' } });
+      fireEvent.change(screen.getByLabelText('닫는 시각'), { target: { value: '21:00' } });
+      fireEvent.click(screen.getByRole('button', { name: '일' }));
+      fireEvent.change(screen.getByLabelText('대표 메뉴 (선택)'), { target: { value: '떡볶이' } });
+      expect(screen.getByLabelText('가게 사진 찍기')).toHaveAttribute('capture', 'environment');
+      fireEvent.click(send);
+
+      await waitFor(() => expect(server.calls('POST /restaurants/requests')).toHaveLength(1));
+      const body = server.calls('POST /restaurants/requests')[0].body as Record<string, unknown>;
+      expect(body).toMatchObject({
+        kakaoPlaceId: '777',
+        name: '골목포차',
+        categoryId: 5,
+        roadAddress: '서울 강서구 양천로 1',
+        menu: '떡볶이',
+      });
+      expect(body.lat).toBeCloseTo(GAYANG.centerLat, 6);
+      expect(body.businessHours).toMatchObject({
+        mon: [{ open: '11:00', close: '21:00' }],
+        sun: [],
+      });
       expect(
-        await screen.findByText('골목포차는 아직 먹장깨기에 없는 가게예요'),
+        await screen.findByText('가게 정보를 알려 줘서 고마워요. 확인하고 등록되면 알려 드릴게요.'),
       ).toBeInTheDocument();
-      expect(screen.queryByRole('dialog', { name: '가게 미리보기' })).not.toBeInTheDocument();
     });
 
     it('없으면 안내하고, 핀을 누른 것은 지도를 누른 것으로 치지 않는다', async () => {
