@@ -12,7 +12,7 @@ import { refreshRestaurantStat } from '../restaurant/restaurant-stat-calc';
 import { RestaurantError } from '../restaurant/restaurant.errors';
 import { grantReward } from '../reward/reward.service';
 import { assertUploadedImage } from '../upload/uploaded-image';
-import { checkFoodPhoto } from './food-photo';
+import { checkFoodPhoto, isDishOnMenu } from './food-photo';
 import { withSubjectParticle } from '../../common/josa';
 import { readReceipt } from './receipt-ocr';
 import type {
@@ -86,7 +86,9 @@ async function findOpenRestaurant(restaurantId: number) {
       sigunguId: true,
       businessNo: true,
       categoryDetail: true,
+      roadAddress: true,
       category: { select: { name: true } },
+      region: { select: { name: true } },
     },
   });
   if (!restaurant || restaurant.status !== 'A')
@@ -270,6 +272,18 @@ export async function completeOnSite(
       { dish: food.dish },
     );
   }
+  // 사진 속 음식이 이 가게 메뉴에 있는지 구글 검색으로 (찾으면 "메뉴 확인됨"만, 못 찾아도 인증은 그대로)
+  const menuMatched =
+    food.verdict === 'FOOD' && food.dish
+      ? await isDishOnMenu(
+          {
+            name: restaurant.name,
+            roadAddress: restaurant.roadAddress,
+            regionName: restaurant.region.name,
+          },
+          food.dish,
+        )
+      : false;
 
   const reward = await prisma.$transaction(async (tx) => {
     // 같은 위치 확인으로 두 번 보내도 한 번만 처리되도록 잠그고 상태를 다시 본다
@@ -303,6 +317,8 @@ export async function completeOnSite(
     reward: { point: reward.point, levelUp: reward.levelUp },
     /** AI가 사진에서 본 음식 이름 (확인하지 못했으면 null) */
     dish: food.dish,
+    /** 사진 속 음식이 이 가게 메뉴에 있다고 검색으로 확인됐는지 */
+    menuMatched,
   };
 }
 

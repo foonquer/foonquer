@@ -148,6 +148,41 @@ describe('VISIT-01·02 현장 인증', () => {
       expect((await send(me.id, id)).body.data).toMatchObject({ status: 'VERIFIED' });
     });
 
+    it('사진 속 음식이 가게 메뉴에 있으면 검색으로 확인해 menuMatched, 없거나 못 찾아도 인증은 된다', async () => {
+      const reply = (text: string) =>
+        Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+      const run = async (menuText: string) => {
+        const { me, id } = await readyCheck();
+        const fetch = vi.fn((_url: string, init: RequestInit) => {
+          const body = JSON.parse(init.body as string) as { tools?: unknown[] };
+          return Promise.resolve(
+            body.tools ? reply(menuText) : reply(JSON.stringify({ ...FOOD, reason: '테스트' })),
+          );
+        });
+        vi.stubGlobal('fetch', fetch);
+        const res = await send(me.id, id);
+        return { res, fetch };
+      };
+
+      const yes = await run('찾아봤어요.\n{"menuFound": true, "dishOnMenu": "YES"}');
+      expect(yes.res.body.data).toMatchObject({
+        status: 'VERIFIED',
+        dish: '칼국수',
+        menuMatched: true,
+      });
+      // 두 번째 호출은 구글 검색 도구를 켜고, 가게 이름과 본 음식을 묻는다
+      const [, init] = yes.fetch.mock.calls[1];
+      const body = JSON.parse(init.body as string);
+      expect(body.tools).toEqual([{ google_search: {} }]);
+      expect(body.contents[0].parts[0].text).toContain('가게: "옛날손칼국수"');
+      expect(body.contents[0].parts[0].text).toContain('"칼국수"');
+
+      vi.unstubAllGlobals();
+      await resetDb();
+      const no = await run('{"menuFound": true, "dishOnMenu": "NO"}');
+      expect(no.res.body.data).toMatchObject({ status: 'VERIFIED', menuMatched: false });
+    });
+
     it('Gemini가 안 되면 막지 않는다', async () => {
       const { me, id } = await readyCheck();
       vi.stubGlobal('fetch', gemini('error'));
