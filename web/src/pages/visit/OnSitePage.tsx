@@ -398,7 +398,7 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
       pendingOnSite.clear(s.check.verificationId);
       if (result.reward.point > 0)
         toast({
-          message: `${result.dish ? `${result.dish} 확인 · ` : ''}방문 인증 +${result.reward.point}P`,
+          message: `${result.dish ? `${result.dish} ${result.menuMatched ? '· 가게 메뉴 확인' : '확인'} · ` : ''}방문 인증 +${result.reward.point}P`,
           check: true,
         });
       navigate(`/visits/${result.verificationId}/follow`, { replace: true });
