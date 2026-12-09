@@ -42,6 +42,11 @@ export const VisitError = defineErrors({
     code: 'PHOTO_MISMATCH',
     message: '사진을 찍은 장소나 시간이 맞지 않아요. 이 가게에서 찍은 음식 사진을 골라 주세요.',
   },
+  PHOTO_UNCLEAR: {
+    status: 422,
+    code: 'PHOTO_UNCLEAR',
+    message: '음식이 보이지 않는 사진이에요. 음식이나 식사 장면이 보이게 찍어 주세요.',
+  },
   INVALID_COORDINATE: {
     status: 400,
     code: 'INVALID_COORDINATE',

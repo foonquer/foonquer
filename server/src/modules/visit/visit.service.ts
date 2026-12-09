@@ -12,6 +12,7 @@ import { refreshRestaurantStat } from '../restaurant/restaurant-stat-calc';
 import { RestaurantError } from '../restaurant/restaurant.errors';
 import { grantReward } from '../reward/reward.service';
 import { assertUploadedImage } from '../upload/uploaded-image';
+import { checkFoodPhoto } from './food-photo';
 import { readReceipt } from './receipt-ocr';
 import type {
   LocationCheckBody,
@@ -241,6 +242,10 @@ export async function completeOnSite(
       restaurant.lng.toNumber(),
     );
     if (d > PHOTO_DISTANCE_LIMIT_M) throw new AppError(VisitError.PHOTO_MISMATCH);
+  }
+  // 음식이나 식사 장면이 보이는지 (Gemini). 확인하지 못하면 막지 않고, "음식 아님"이면 다른 사진으로 다시
+  if ((await checkFoodPhoto(body.sitePhotoKey)) === 'NOT_FOOD') {
+    throw new AppError(VisitError.PHOTO_UNCLEAR);
   }
 
   const reward = await prisma.$transaction(async (tx) => {

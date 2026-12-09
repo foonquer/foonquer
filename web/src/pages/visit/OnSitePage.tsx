@@ -401,7 +401,12 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
       navigate(`/visits/${result.verificationId}/follow`, { replace: true });
     } catch (err) {
       setBusy(false);
-      if (err instanceof ApiError && err.code === 'PHOTO_MISMATCH') {
+      // 사진의 위치·시간이 안 맞거나(PHOTO_MISMATCH) 음식이 안 보이면(PHOTO_UNCLEAR, AI 확인) 다른 사진으로
+      if (
+        err instanceof ApiError &&
+        (err.code === 'PHOTO_MISMATCH' || err.code === 'PHOTO_UNCLEAR')
+      ) {
+        toast(errorMessage(err));
         return setStep({ kind: 'photo', check: s.check, unclear: true });
       }
       // 대기 시간 전: 서버가 준 남은 시간으로 타이머를 다시 맞춘다
@@ -586,7 +591,9 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
               </div>
             )}
             <PhotoPicker check={step.check} onPick={(files) => pickPhoto(step.check, files)} />
-            <p className={styles.caption}>사진에 담긴 위치와 촬영 시간으로 방문을 확인해요.</p>
+            <p className={styles.caption}>
+              사진에 음식이 보이는지와 사진에 담긴 위치·촬영 시간으로 방문을 확인해요.
+            </p>
           </div>
         </Screen>
       );

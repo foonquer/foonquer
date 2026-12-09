@@ -58,6 +58,72 @@ async function setup() {
 }
 
 describe('VISIT-01·02 현장 인증', () => {
+  describe('음식 사진 확인 (Gemini)', () => {
+    const gemini = (isFood: boolean | 'error') =>
+      vi.fn(async () =>
+        isFood === 'error'
+          ? new Response('down', { status: 503 })
+          : Response.json({
+              candidates: [
+                {
+                  content: {
+                    parts: [{ text: JSON.stringify({ isFood, reason: '테스트' }) }],
+                  },
+                },
+              ],
+            }),
+      );
+
+    beforeEach(() => {
+      env.GEMINI_API_KEY = 'test-key';
+    });
+    afterEach(() => {
+      env.GEMINI_API_KEY = undefined;
+      vi.unstubAllGlobals();
+    });
+
+    async function readyCheck() {
+      const { me, restaurant, lat, lng } = await setup();
+      const check = await request(app)
+        .post('/api/v1/visit-verifications/location-checks')
+        .set('Authorization', bearer(me.id))
+        .send({ restaurantId: Number(restaurant.id), lat, lng, accuracyM: 10 });
+      const id = check.body.data.verificationId as number;
+      return { me, id };
+    }
+    const send = (userId: bigint, id: number) =>
+      request(app)
+        .post(`/api/v1/visit-verifications/${id}/on-site`)
+        .set('Authorization', bearer(userId))
+        .send({ sitePhotoKey: `site/${userId}/${randomUUID()}.jpg` });
+
+    it('음식이 아니면 PHOTO_UNCLEAR로 막고, 위치 확인은 남아 다른 사진으로 다시 할 수 있다', async () => {
+      const { me, id } = await readyCheck();
+      const fetch = gemini(false);
+      vi.stubGlobal('fetch', fetch);
+      const bad = await send(me.id, id);
+      expect(bad.status).toBe(422);
+      expect(bad.body.code).toBe('PHOTO_UNCLEAR');
+      // 사진을 그대로 Gemini에 보낸다
+      const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toContain(':generateContent');
+      const part = JSON.parse(String(init.body)).contents[0].parts[0];
+      expect(part.inline_data.mime_type).toBe('image/jpeg');
+      expect((await prisma.visit.findUniqueOrThrow({ where: { id: BigInt(id) } })).status).toBe(
+        'L',
+      );
+
+      vi.stubGlobal('fetch', gemini(true));
+      expect((await send(me.id, id)).body.data).toMatchObject({ status: 'VERIFIED' });
+    });
+
+    it('Gemini가 안 되면 막지 않는다', async () => {
+      const { me, id } = await readyCheck();
+      vi.stubGlobal('fetch', gemini('error'));
+      expect((await send(me.id, id)).body.data).toMatchObject({ status: 'VERIFIED' });
+    });
+  });
+
   it('100m 안이면 위치 확인 → 음식 사진으로 인증 완료(V), 방문 인증 +50P·로컬·시즌을 채운다', async () => {
     const { season, me, restaurant, lat, lng } = await setup();
     const check = await request(app)

@@ -399,8 +399,6 @@ model RestaurantMapae {
   @@map("restaurant_mapae")
 }
 
-/// 마패 제보 (2026-11-17). 가게에서 앱 카메라로 찍은 리뷰 이벤트 안내 사진 + 그때 내 위치(가게 100m 안).
-/// 30일 안에 서로 다른 방문자 2명이 제보하면 마패를 자동으로 붙이고(restaurant_mapae.granted_by = auto:report) 제보자마다 +50P(MAPAE_REPORT)
 /// 가게 정보 제보 (2026-12-09). 공공데이터로 가져오지 못한 가게(지도에서 "먹장깨기에 없어요")를 사용자가 알려 준다.
 /// 운영자가 확인해서 맞으면 restaurant를 만들고(또는 이미 있는 가게에 잇고) 제보자에게 +50P(RESTAURANT_REQUEST)와 알림
 model RestaurantRequest {
@@ -439,6 +437,8 @@ model RestaurantRequest {
   @@map("restaurant_request")
 }
 
+/// 마패 제보 (2026-11-17). 가게에서 앱 카메라로 찍은 리뷰 이벤트 안내 사진 + 그때 내 위치(가게 100m 안).
+/// 30일 안에 서로 다른 방문자 2명이 제보하면 마패를 자동으로 붙이고(restaurant_mapae.granted_by = auto:report) 제보자마다 +50P(MAPAE_REPORT)
 model MapaeReport {
   id           BigInt           @id @default(autoincrement())
   restaurantId BigInt           @map("restaurant_id")
