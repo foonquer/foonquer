@@ -60,18 +60,20 @@ async function setup() {
 describe('VISIT-01·02 현장 인증', () => {
   describe('음식 사진 확인 (Gemini)', () => {
     const gemini = (isFood: boolean | 'error') =>
-      vi.fn(async () =>
-        isFood === 'error'
-          ? new Response('down', { status: 503 })
-          : Response.json({
-              candidates: [
-                {
-                  content: {
-                    parts: [{ text: JSON.stringify({ isFood, reason: '테스트' }) }],
+      vi.fn(() =>
+        Promise.resolve(
+          isFood === 'error'
+            ? new Response('down', { status: 503 })
+            : Response.json({
+                candidates: [
+                  {
+                    content: {
+                      parts: [{ text: JSON.stringify({ isFood, reason: '테스트' }) }],
+                    },
                   },
-                },
-              ],
-            }),
+                ],
+              }),
+        ),
       );
 
     beforeEach(() => {
@@ -107,7 +109,7 @@ describe('VISIT-01·02 현장 인증', () => {
       // 사진을 그대로 Gemini에 보낸다
       const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
       expect(url).toContain(':generateContent');
-      const part = JSON.parse(String(init.body)).contents[0].parts[0];
+      const part = JSON.parse(init.body as string).contents[0].parts[0];
       expect(part.inline_data.mime_type).toBe('image/jpeg');
       expect((await prisma.visit.findUniqueOrThrow({ where: { id: BigInt(id) } })).status).toBe(
         'L',
