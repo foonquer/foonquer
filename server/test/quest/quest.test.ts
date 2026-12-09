@@ -196,10 +196,13 @@ describe('추천 설문으로 시작하는 퀘스트', () => {
     for (let i = 0; i < 4; i += 1) await createRestaurant({ name: `한식${i}`, categoryId: 1 });
     await createRestaurant({ name: '고깃집', categoryId: 6 });
 
+    // 동네 새 가게 퀘스트가 둘(쉬움·탐험) 나오면 같은 가게를 두 번 주지 않으니, 그중 하나가 고깃집
     const quests = (await api(me.id).get('/quests/current')).body.data.quests;
-    const explore = quests.find((q: { type: string }) => q.type === 'LOCAL_PICK');
-    expect(explore.restaurant.name).toBe('고깃집');
-    expect(explore.reasons).toContain('좋아하는 고깃집 가게예요');
+    const liked = quests.find(
+      (q: { type: string; restaurant: { name: string } }) =>
+        q.type === 'LOCAL_PICK' && q.restaurant.name === '고깃집',
+    );
+    expect(liked.reasons).toContain('좋아하는 고깃집 가게예요');
   });
 
   it('새로운 곳을 좋아하면 메뉴 넓히기를, 가던 곳을 좋아하면 내 기준 맛집을 먼저 고른다', async () => {
