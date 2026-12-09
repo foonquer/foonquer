@@ -47,6 +47,11 @@ export const VisitError = defineErrors({
     code: 'PHOTO_UNCLEAR',
     message: '음식이 보이지 않는 사진이에요. 음식이나 식사 장면이 보이게 찍어 주세요.',
   },
+  PHOTO_WRONG_FOOD: {
+    status: 422,
+    code: 'PHOTO_WRONG_FOOD',
+    message: '이 가게 음식으로 보이지 않아요. 이 가게에서 먹은 음식을 찍어 주세요.',
+  },
   INVALID_COORDINATE: {
     status: 400,
     code: 'INVALID_COORDINATE',

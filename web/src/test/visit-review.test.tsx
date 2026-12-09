@@ -628,6 +628,7 @@ describe('방문 인증', () => {
         status: 'VERIFIED',
         restaurant: { restaurantId: 7, name: '새맛집' },
         reward: { point: 50, levelUp: null },
+        dish: '김치찌개',
       }),
       'GET /visit-verifications/:id': ok(verification({ verificationId: 40, method: 'ON_SITE' })),
     });
@@ -651,6 +652,8 @@ describe('방문 인증', () => {
     fireEvent.click(await screen.findByRole('button', { name: '새맛집 정복하기' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/visits/40/follow'));
+    // AI가 본 음식 이름을 같이 알려 준다
+    expect(await screen.findByText('김치찌개 확인 · 방문 인증 +50P')).toBeInTheDocument();
     // 정복 준비가 끝나면 이어서 하기에서 지운다
     expect(localStorage.getItem('mk:pending-onsite')).toBeNull();
     expect(server.calls('POST /visit-verifications/:id/on-site')[0].body).toEqual({

@@ -397,14 +397,19 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
       });
       pendingOnSite.clear(s.check.verificationId);
       if (result.reward.point > 0)
-        toast({ message: `방문 인증 +${result.reward.point}P`, check: true });
+        toast({
+          message: `${result.dish ? `${result.dish} 확인 · ` : ''}방문 인증 +${result.reward.point}P`,
+          check: true,
+        });
       navigate(`/visits/${result.verificationId}/follow`, { replace: true });
     } catch (err) {
       setBusy(false);
-      // 사진의 위치·시간이 안 맞거나(PHOTO_MISMATCH) 음식이 안 보이면(PHOTO_UNCLEAR, AI 확인) 다른 사진으로
+      // 사진의 위치·시간이 안 맞거나(PHOTO_MISMATCH) 음식이 안 보이거나(PHOTO_UNCLEAR) 가게 종류 음식이 아니면(PHOTO_WRONG_FOOD, AI 확인) 다른 사진으로
       if (
         err instanceof ApiError &&
-        (err.code === 'PHOTO_MISMATCH' || err.code === 'PHOTO_UNCLEAR')
+        (err.code === 'PHOTO_MISMATCH' ||
+          err.code === 'PHOTO_UNCLEAR' ||
+          err.code === 'PHOTO_WRONG_FOOD')
       ) {
         toast(errorMessage(err));
         return setStep({ kind: 'photo', check: s.check, unclear: true });
@@ -592,7 +597,8 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
             )}
             <PhotoPicker check={step.check} onPick={(files) => pickPhoto(step.check, files)} />
             <p className={styles.caption}>
-              사진에 음식이 보이는지와 사진에 담긴 위치·촬영 시간으로 방문을 확인해요.
+              AI가 사진 속 음식이 이 가게 음식인지 보고, 사진에 담긴 위치·촬영 시간으로 방문을
+              확인해요.
             </p>
           </div>
         </Screen>

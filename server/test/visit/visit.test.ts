@@ -59,16 +59,18 @@ async function setup() {
 
 describe('VISIT-01·02 현장 인증', () => {
   describe('음식 사진 확인 (Gemini)', () => {
-    const gemini = (isFood: boolean | 'error') =>
+    type Answer = { isFood: boolean; dish: string | null; categoryFit: string };
+    const FOOD: Answer = { isFood: true, dish: '칼국수', categoryFit: 'FITS' };
+    const gemini = (answer: Answer | 'error') =>
       vi.fn(() =>
         Promise.resolve(
-          isFood === 'error'
+          answer === 'error'
             ? new Response('down', { status: 503 })
             : Response.json({
                 candidates: [
                   {
                     content: {
-                      parts: [{ text: JSON.stringify({ isFood, reason: '테스트' }) }],
+                      parts: [{ text: JSON.stringify({ ...answer, reason: '테스트' }) }],
                     },
                   },
                 ],
@@ -101,7 +103,7 @@ describe('VISIT-01·02 현장 인증', () => {
 
     it('음식이 아니면 PHOTO_UNCLEAR로 막고, 위치 확인은 남아 다른 사진으로 다시 할 수 있다', async () => {
       const { me, id } = await readyCheck();
-      const fetch = gemini(false);
+      const fetch = gemini({ isFood: false, dish: null, categoryFit: 'FITS' });
       vi.stubGlobal('fetch', fetch);
       const bad = await send(me.id, id);
       expect(bad.status).toBe(422);
@@ -109,13 +111,40 @@ describe('VISIT-01·02 현장 인증', () => {
       // 사진을 그대로 Gemini에 보낸다
       const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
       expect(url).toContain(':generateContent');
-      const part = JSON.parse(init.body as string).contents[0].parts[0];
-      expect(part.inline_data.mime_type).toBe('image/jpeg');
+      const [image, prompt] = JSON.parse(init.body as string).contents[0].parts;
+      expect(image.inline_data.mime_type).toBe('image/jpeg');
+      // 가게 종류를 같이 알려 준다
+      expect(prompt.text).toContain('가게: "옛날손칼국수" · 가게 종류: 한식');
       expect((await prisma.visit.findUniqueOrThrow({ where: { id: BigInt(id) } })).status).toBe(
         'L',
       );
 
-      vi.stubGlobal('fetch', gemini(true));
+      vi.stubGlobal('fetch', gemini(FOOD));
+      // AI가 본 음식 이름을 같이 준다
+      expect((await send(me.id, id)).body.data).toMatchObject({
+        status: 'VERIFIED',
+        dish: '칼국수',
+      });
+    });
+
+    it('가게 종류에서 나올 수 없는 음식이 분명하면 PHOTO_WRONG_FOOD, 애매하면 통과', async () => {
+      const { me, id } = await readyCheck();
+      vi.stubGlobal('fetch', gemini({ isFood: true, dish: '초밥', categoryFit: 'MISMATCH' }));
+      const bad = await send(me.id, id);
+      expect(bad.status).toBe(422);
+      expect(bad.body.code).toBe('PHOTO_WRONG_FOOD');
+      expect(bad.body.message).toBe(
+        '사진 속 초밥이 한식 가게에서 나올 음식으로 보이지 않아요. 이 가게에서 먹은 음식을 찍어 주세요.',
+      );
+
+      vi.stubGlobal('fetch', gemini({ isFood: true, dish: '돈가스', categoryFit: 'UNSURE' }));
+      expect((await send(me.id, id)).body.data).toMatchObject({ status: 'VERIFIED' });
+    });
+
+    it('기타 가게는 무슨 음식이든 종류로 막지 않는다', async () => {
+      const { me, id } = await readyCheck();
+      await prisma.restaurant.updateMany({ data: { categoryId: 12 } });
+      vi.stubGlobal('fetch', gemini({ isFood: true, dish: '초밥', categoryFit: 'MISMATCH' }));
       expect((await send(me.id, id)).body.data).toMatchObject({ status: 'VERIFIED' });
     });
 

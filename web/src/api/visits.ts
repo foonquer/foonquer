@@ -54,6 +54,8 @@ export const completeOnSite = (
     status: 'VERIFIED';
     restaurant: { restaurantId: number; name: string };
     reward: VisitReward;
+    /** AI가 사진에서 본 음식 이름 (확인하지 못했으면 null) */
+    dish?: string | null;
   }>(`/visit-verifications/${verificationId}/on-site`, body);
 
 /** VISIT-03 영수증 인증 요청. restaurantId가 없으면 홈에서 찍은 영수증 (결과는 VISIT-04) */
