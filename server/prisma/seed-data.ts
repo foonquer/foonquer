@@ -283,7 +283,13 @@ const rewardPolicies = [
     description: '퀘스트 완료 (도전)',
   },
   { reason: 'MAPAE_REPORT', point: 50, exp: 0, dailyLimit: null, description: '마패 제보 확정' },
-  { reason: 'RESTAURANT_REQUEST', point: 50, exp: 0, dailyLimit: null, description: '가게 제보 등록' },
+  {
+    reason: 'RESTAURANT_REQUEST',
+    point: 50,
+    exp: 0,
+    dailyLimit: null,
+    description: '가게 제보 등록',
+  },
 ];
 
 async function seedRewardPolicies(prisma: PrismaClient) {
