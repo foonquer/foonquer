@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import eggArt from '../assets/illust/mukkaebi-egg.svg';
+import { pendingOnSite } from '../lib/pendingOnSite';
 import { resetViewRegionForTest } from '../lib/region';
 import { setMyCoordsForTest } from '../lib/useMyCoords';
 import { fail, mockApi, ok } from './http';
@@ -91,6 +92,25 @@ afterEach(() => {
 });
 
 describe('홈 지도 (MAP-01·02)', () => {
+  it('위치만 확인해 둔 현장인증이 있으면 홈에 남은 시간을, 다 되면 사진 올리기로 보낸다', async () => {
+    const check = {
+      verificationId: 40,
+      distanceM: 42,
+      allowedM: 100,
+      expiresAt: '2099-01-01T00:00:00+09:00',
+      readyAt: Date.now() + 4 * 60_000,
+      me: { lat: 37.56, lng: 126.85 },
+    };
+    mockApi({
+      ...regionApi,
+      'GET /map/restaurants': ok({ items: [], totalCount: 0, truncated: false }),
+    });
+    pendingOnSite.save(7, '새맛집', check);
+    renderRoute('/');
+    const chip = await screen.findByRole('link', { name: '새맛집 · 4분 뒤 사진 인증' });
+    expect(chip).toHaveAttribute('href', '/visits/new/on-site?restaurantId=7');
+  });
+
   it('내 동네 중심으로 지도 영역의 가게를 불러와 핀으로 보여 준다', async () => {
     const server = mockApi({
       ...regionApi,

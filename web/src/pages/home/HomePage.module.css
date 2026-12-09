@@ -248,3 +248,28 @@
   font-weight: 700;
   color: var(--mk-white);
 }
+
+/* 현장인증 대기 중 (정복하기 버튼 위): 남은 시간 / 다 되면 사진 올리기 */
+.pendingChip {
+  position: absolute;
+  bottom: 80px;
+  left: 50%;
+  z-index: 3;
+  max-width: calc(100% - 2 * var(--mk-side) - 120px);
+  overflow: hidden;
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--mk-white);
+  box-shadow: 0 4px 12px rgba(33, 61, 41, 0.18);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mk-forest);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.pendingChip[data-ready='true'] {
+  background: var(--mk-green);
+  color: var(--mk-white);
+}
