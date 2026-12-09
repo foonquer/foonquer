@@ -12,6 +12,8 @@ import { refreshRestaurantStat } from '../restaurant/restaurant-stat-calc';
 import { RestaurantError } from '../restaurant/restaurant.errors';
 import { grantReward } from '../reward/reward.service';
 import { assertUploadedImage } from '../upload/uploaded-image';
+import { checkFoodPhoto } from './food-photo';
+import { withSubjectParticle } from '../../common/josa';
 import { readReceipt } from './receipt-ocr';
 import type {
   LocationCheckBody,
@@ -84,6 +86,7 @@ async function findOpenRestaurant(restaurantId: number) {
       sigunguId: true,
       businessNo: true,
       categoryDetail: true,
+      category: { select: { name: true } },
     },
   });
   if (!restaurant || restaurant.status !== 'A')
@@ -253,6 +256,20 @@ export async function completeOnSite(
     );
     if (d > PHOTO_DISTANCE_LIMIT_M) throw new AppError(VisitError.PHOTO_MISMATCH);
   }
+  // 음식이 보이는지, 이 가게 종류 음식인지 (Gemini). 확인하지 못하면 막지 않고, 아니면 다른 사진으로 다시
+  const food = await checkFoodPhoto(body.sitePhotoKey, {
+    name: restaurant.name,
+    categoryName: restaurant.category?.name ?? null,
+    categoryDetail: restaurant.categoryDetail,
+  });
+  if (food.verdict === 'NOT_FOOD') throw new AppError(VisitError.PHOTO_UNCLEAR);
+  if (food.verdict === 'WRONG_FOOD') {
+    throw new AppError(
+      VisitError.PHOTO_WRONG_FOOD,
+      `${food.dish ? `사진 속 ${withSubjectParticle(food.dish)} ` : ''}${restaurant.category?.name ?? '이'} 가게에서 나올 음식으로 보이지 않아요. 이 가게에서 먹은 음식을 찍어 주세요.`,
+      { dish: food.dish },
+    );
+  }
 
   const reward = await prisma.$transaction(async (tx) => {
     // 같은 위치 확인으로 두 번 보내도 한 번만 처리되도록 잠그고 상태를 다시 본다
@@ -284,6 +301,8 @@ export async function completeOnSite(
     status: 'VERIFIED',
     restaurant: { restaurantId: restaurant.id, name: restaurant.name },
     reward: { point: reward.point, levelUp: reward.levelUp },
+    /** AI가 사진에서 본 음식 이름 (확인하지 못했으면 null) */
+    dish: food.dish,
   };
 }
 

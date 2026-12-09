@@ -32,6 +32,7 @@ import { useMyLook } from '../../lib/myLook';
 import { geolocationGranted, useWatchedCoords } from '../../lib/useWatchedCoords';
 import { wearingOf } from '../../lib/wearing';
 import { NearbySheet } from './NearbySheet';
+import { PendingOnSiteChip } from './PendingOnSiteChip';
 import { PreviewSheet } from './PreviewSheet';
 import { markQuestsSeen } from '../../lib/quest';
 import type { RestaurantRequestState } from '../../lib/restaurantRequest';
@@ -352,6 +353,8 @@ export function HomePage() {
             <img src={locateIcon} alt="" width={22} height={22} />
           </button>
         )}
+
+        <PendingOnSiteChip />
 
         <Link to="/visits/new" className={styles.fab}>
           <img src={flagIcon} alt="" width={22} height={22} />

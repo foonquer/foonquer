@@ -628,6 +628,7 @@ describe('방문 인증', () => {
         status: 'VERIFIED',
         restaurant: { restaurantId: 7, name: '새맛집' },
         reward: { point: 50, levelUp: null },
+        dish: '김치찌개',
       }),
       'GET /visit-verifications/:id': ok(verification({ verificationId: 40, method: 'ON_SITE' })),
     });
@@ -651,12 +652,62 @@ describe('방문 인증', () => {
     fireEvent.click(await screen.findByRole('button', { name: '새맛집 정복하기' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/visits/40/follow'));
+    // AI가 본 음식 이름을 같이 알려 준다
+    expect(await screen.findByText('김치찌개 확인 · 방문 인증 +50P')).toBeInTheDocument();
     // 정복 준비가 끝나면 이어서 하기에서 지운다
     expect(localStorage.getItem('mk:pending-onsite')).toBeNull();
     expect(server.calls('POST /visit-verifications/:id/on-site')[0].body).toEqual({
       sitePhotoKey: 'receipt/1/a.jpg',
     });
     expect(await screen.findByText(/새맛집까지 이동 중|새맛집 도착!/)).toBeInTheDocument();
+  });
+
+  it('현장인증: 음식이 안 보이는 사진(PHOTO_UNCLEAR)이면 알리고 다른 사진을 고르게 한다', async () => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (done: (p: object) => void) =>
+          done({ coords: { latitude: 37.5627, longitude: 126.8572, accuracy: 12 } }),
+      },
+    });
+    mockApi({
+      ...UPLOAD,
+      'GET /restaurants/:id': ok({
+        restaurantId: 7,
+        name: '새맛집',
+        categoryName: '한식',
+        dongName: '가양동',
+        lat: 37.5628,
+        lng: 126.8571,
+      }),
+      'POST /visit-verifications/location-checks': ok({
+        verificationId: 40,
+        restaurantId: 7,
+        distanceM: 42,
+        allowedM: 100,
+        expiresAt: '2099-09-25T12:50:00+09:00',
+      }),
+      'POST /visit-verifications/:id/on-site': fail(
+        422,
+        'PHOTO_UNCLEAR',
+        '음식이 보이지 않는 사진이에요. 음식이나 식사 장면이 보이게 찍어 주세요.',
+      ),
+    });
+    renderRoute('/visits/new/on-site?restaurantId=7');
+    fireEvent.click(await screen.findByRole('button', { name: '위치 권한 허용하기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '위치 확인하고 다음으로' }));
+    fireEvent.change(screen.getByLabelText(/탭해서 갤러리에서 사진을 골라주세요/), {
+      target: { files: [photo()] },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: '이 사진 사용하기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '새맛집 정복하기' }));
+
+    expect(
+      await screen.findByText(
+        '음식이 보이지 않는 사진이에요. 음식이나 식사 장면이 보이게 찍어 주세요.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('음식 사진 찍기')).toBeInTheDocument();
   });
 
   describe('위치만 확인해 두고 나중에 사진 올리기', () => {

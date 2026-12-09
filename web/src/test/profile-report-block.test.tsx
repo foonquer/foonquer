@@ -9,7 +9,7 @@ const profile = (patch: Partial<MemberProfile> = {}): MemberProfile => ({
   userId: 5,
   nickname: '동네미식가',
   profileImageUrl: null,
-  bio: '강서구 토박이 10년차, 국밥 · 칼국수 위주로 다녀요.',
+  bio: '강서구 토박이 10년차, 국밥 · 칼국수 위주로 다녀요. https://blog.naver.com/mk.',
   trustTemp: null,
   trustLevel: 'LEAF',
   title: '강서구 단골',
@@ -136,6 +136,11 @@ describe('탐방러 프로필 (PROFILE-01·02, REVIEW-10)', () => {
     expect(within(hero).getByRole('img', { name: '리뷰어 단계 잎새' })).toBeInTheDocument();
     expect(hero).not.toHaveTextContent('°');
     expect(hero).toHaveTextContent('강서구 토박이 10년차');
+    // 소개글의 주소는 새 창 링크 (끝 마침표는 빼고)
+    expect(within(hero).getByRole('link', { name: 'https://blog.naver.com/mk' })).toHaveAttribute(
+      'href',
+      'https://blog.naver.com/mk',
+    );
     expect(hero).toHaveTextContent('LV.12');
     expect(hero).toHaveTextContent('1,840 / 2,000');
     expect(hero).toHaveTextContent('어린이 먹깨비 · 왕관');

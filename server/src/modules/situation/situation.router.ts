@@ -4,18 +4,21 @@ import { getAuthUser, requireAuth } from '../../common/auth/require-auth';
 import { rateLimit } from '../../common/middlewares/rate-limit';
 import { validate } from '../../common/middlewares/validate';
 import { ok } from '../../common/response';
-import { hasLocationPair, optionalLocationShape } from '../region/region.schema';
+import { hasLocationPair } from '../region/region.schema';
 import { conditionCount, conditionsSchema } from './situation-conditions';
 import { MAX_TEXT, parseSituation } from './situation-parse';
 import { getSituationRecommendations } from './situation.service';
 
 const parseBody = z.object({ text: z.string().trim().min(2).max(MAX_TEXT) });
 
+// JSON body라 위치는 숫자로 온다 (optionalLocationShape는 query string용이라 숫자를 거절했다)
+const COORD_ERROR = { error: 'INVALID_COORDINATE' } as const;
 const recommendBody = z
   .object({
     regionId: z.number().int().positive().optional(),
     conditions: conditionsSchema.refine((c) => conditionCount(c) > 0),
-    ...optionalLocationShape,
+    lat: z.number(COORD_ERROR).min(-90, COORD_ERROR).max(90, COORD_ERROR).optional(),
+    lng: z.number(COORD_ERROR).min(-180, COORD_ERROR).max(180, COORD_ERROR).optional(),
   })
   .refine(hasLocationPair, { error: 'INVALID_COORDINATE' });
 

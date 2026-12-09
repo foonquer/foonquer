@@ -253,7 +253,7 @@ function ProfileForm({ me }: { me: MyProfile }) {
             </span>
           </div>
           <p className={styles.hint}>
-            SNS 아이디나 블로그 주소도 적을 수 있어요 · 링크가 아니라 글자로 보여요
+            SNS 아이디나 블로그 주소도 적을 수 있어요 · https://로 시작하는 주소는 누르면 열려요
           </p>
         </div>
 
