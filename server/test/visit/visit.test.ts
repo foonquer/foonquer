@@ -183,6 +183,20 @@ describe('VISIT-01·02 현장 인증', () => {
       expect(no.res.body.data).toMatchObject({ status: 'VERIFIED', menuMatched: false });
     });
 
+    it('시연용 가게는 검색하지 않고, 가게 종류(한식)에 맞는 음식이면 메뉴 확인', async () => {
+      const { me, id } = await readyCheck();
+      await prisma.restaurant.updateMany({ data: { categoryDetail: 'DEMO 시연용' } });
+      const fetch = gemini(FOOD);
+      vi.stubGlobal('fetch', fetch);
+      expect((await send(me.id, id)).body.data).toMatchObject({
+        status: 'VERIFIED',
+        dish: '칼국수',
+        menuMatched: true,
+      });
+      // 음식 사진 확인 한 번만 (구글 검색 없음)
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
     it('Gemini가 안 되면 막지 않는다', async () => {
       const { me, id } = await readyCheck();
       vi.stubGlobal('fetch', gemini('error'));
