@@ -9,6 +9,7 @@ import {
 import { getMemberProfile } from '../../api/profile';
 import { getMe } from '../../api/users';
 import mukkaebi from '../../assets/illust/mukkaebi.svg';
+import { LinkifiedText } from '../../components/LinkifiedText';
 import { MukkaebiBody } from '../../components/MukkaebiFigure';
 import { Screen } from '../../components/Screen';
 import { SeasonSelect } from '../../components/SeasonSelect';
@@ -488,7 +489,11 @@ function SelectedCard({
               {joinDot([p?.title, `LV.${p?.mukkaebi.level ?? m.level}`, p?.homeRegion])}
               {p && <TrustBadge level={p.trustLevel} temp={p.trustTemp} />}
             </p>
-            {p?.bio && <p className={styles.profileBio}>{p.bio}</p>}
+            {p?.bio && (
+              <p className={styles.profileBio}>
+                <LinkifiedText text={p.bio} />
+              </p>
+            )}
             {p && (
               <p className={styles.profileStats}>
                 {joinDot([
