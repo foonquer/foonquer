@@ -73,9 +73,11 @@ const MIME = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as cons
 export type FoodPhotoCheck = {
   verdict: 'FOOD' | 'NOT_FOOD' | 'WRONG_FOOD' | 'SKIPPED';
   dish: string | null;
+  /** 이 가게 종류에서 흔히 파는 음식이라고 본 경우 (categoryFit = FITS) */
+  fitsCategory: boolean;
 };
 
-const skipped: FoodPhotoCheck = { verdict: 'SKIPPED', dish: null };
+const skipped: FoodPhotoCheck = { verdict: 'SKIPPED', dish: null, fitsCategory: false };
 
 type GenerateResponse = { candidates?: { content?: { parts?: { text?: string }[] } }[] };
 
@@ -121,13 +123,13 @@ export async function checkFoodPhoto(
     const { isFood, dish, categoryFit, reason } = answer.data;
     if (!isFood) {
       console.info(`음식 아님 ${key}: ${reason}`);
-      return { verdict: 'NOT_FOOD', dish: null };
+      return { verdict: 'NOT_FOOD', dish: null, fitsCategory: false };
     }
     if (categoryFit === 'MISMATCH' && kindOf(shop)) {
       console.info(`가게 종류와 다른 음식 ${key} (${shop?.categoryName}, ${dish}): ${reason}`);
-      return { verdict: 'WRONG_FOOD', dish };
+      return { verdict: 'WRONG_FOOD', dish, fitsCategory: false };
     }
-    return { verdict: 'FOOD', dish };
+    return { verdict: 'FOOD', dish, fitsCategory: categoryFit === 'FITS' };
   } catch (err) {
     console.error('Gemini 음식 사진 확인 호출 실패', err);
     return skipped;

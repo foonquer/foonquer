@@ -272,18 +272,21 @@ export async function completeOnSite(
       { dish: food.dish },
     );
   }
-  // 사진 속 음식이 이 가게 메뉴에 있는지 구글 검색으로 (찾으면 "메뉴 확인됨"만, 못 찾아도 인증은 그대로)
+  // 사진 속 음식이 이 가게 메뉴에 있는지 구글 검색으로 (찾으면 "메뉴 확인됨"만, 못 찾아도 인증은 그대로).
+  // 시연용 가짜 가게는 검색해도 나오지 않으니 "그 종류(한식) 음식을 파는 집"으로 보고, 종류에 맞는 음식이면 메뉴 확인
   const menuMatched =
-    food.verdict === 'FOOD' && food.dish
-      ? await isDishOnMenu(
-          {
-            name: restaurant.name,
-            roadAddress: restaurant.roadAddress,
-            regionName: restaurant.region.name,
-          },
-          food.dish,
-        )
-      : false;
+    restaurant.categoryDetail === DEMO_CATEGORY_DETAIL
+      ? food.verdict === 'FOOD' && food.fitsCategory
+      : food.verdict === 'FOOD' && food.dish
+        ? await isDishOnMenu(
+            {
+              name: restaurant.name,
+              roadAddress: restaurant.roadAddress,
+              regionName: restaurant.region.name,
+            },
+            food.dish,
+          )
+        : false;
 
   const reward = await prisma.$transaction(async (tx) => {
     // 같은 위치 확인으로 두 번 보내도 한 번만 처리되도록 잠그고 상태를 다시 본다
