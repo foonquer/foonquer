@@ -770,6 +770,22 @@ describe('음식점 상세 (REST-01)', () => {
     expect(sheet).toHaveTextContent('4.2×0.3 + 4.3×0.3 + 4.5×0.2 + 4.2×0.2 = 4.3');
     fireEvent.click(within(sheet).getByRole('button', { name: '확인했어요' }));
 
+    // 맛 별점 아래 내 종합 평점, 누르면 항목별 평균(맛·청결·양·서비스·가격)
+    fireEvent.click(screen.getByRole('button', { name: '내 종합 평점 4.3, 항목별 평균 보기' }));
+    const items = await screen.findByRole('dialog', { name: '내 종합 별점' });
+    for (const [label, avg] of [
+      ['맛', '4.2'],
+      ['청결', '4.3'],
+      ['양', '–'],
+      ['서비스', '4.5'],
+      ['가격', '4.2'],
+    ]) {
+      expect(within(items).getByRole('rowheader', { name: label }).nextSibling).toHaveTextContent(
+        avg,
+      );
+    }
+    fireEvent.click(within(items).getByRole('button', { name: '확인했어요' }));
+
     // 아래 버튼: 찜하기(가고 싶은 곳) + 내 리뷰 보기
     expect(screen.getByRole('button', { name: '찜하기' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: '내 리뷰 보기' }));
@@ -841,6 +857,8 @@ describe('음식점 상세 (REST-01)', () => {
     expect(card).toHaveTextContent('지금 정복하면 새 가게 첫 정복 보상 +100P');
     expect(within(card).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3');
     expect(screen.queryByText('맛 별점')).not.toBeInTheDocument();
+    // 별점이 모이는 중이면 종합 평점도 없다
+    expect(screen.queryByRole('button', { name: /내 종합 평점/ })).not.toBeInTheDocument();
   });
 
   it('없는 가게면 안내한다', async () => {
