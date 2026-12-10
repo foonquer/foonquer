@@ -649,6 +649,8 @@ describe('내 기록', () => {
     expect(screen.getByRole('radio', { name: '크림' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getAllByRole('radio')[2]).toHaveAttribute('aria-checked', 'true');
 
+    // 공유 버튼 이름은 "공유" (인스타그램만이 아니라 카카오톡 등 공유 창)
+    expect(screen.getByRole('button', { name: '공유' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '링크 복사' }));
     expect(await screen.findByText('내 PICK 링크를 복사했어요')).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/users/1?tab=pick`);
