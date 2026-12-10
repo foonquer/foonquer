@@ -100,6 +100,13 @@ describe('내 정보 먹깨비', () => {
     expect(myFigure()).not.toBeNull();
     expect(defaultImage()).toBeNull();
   });
+
+  it('프로필 수정에서도 사진이 없으면 기본 먹깨비가 아니라 꾸민 내 먹깨비를 보여 준다', async () => {
+    mockApi({ 'GET /users/me': ok(me), 'GET /home/summary': ok(summary) });
+    renderRoute('/me/profile');
+    await waitFor(() => expect(document.querySelector('[data-figure="true"]')).not.toBeNull());
+    expect(document.querySelector('[data-figure="false"]')).toBeNull();
+  });
 });
 
 describe('프로필 수정 (USER-05)', () => {

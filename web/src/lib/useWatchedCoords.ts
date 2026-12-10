@@ -29,8 +29,10 @@ export function useWatchedCoords(enabled: boolean, handlers: Handlers = {}) {
   });
 
   useEffect(() => {
-    if (!enabled || !('geolocation' in navigator)) return;
-    const geo = navigator.geolocation;
+    // 위치를 못 쓰는 환경이면(속성은 있어도 값이 비어 있을 수 있다) 아무것도 하지 않는다
+    const geo =
+      'geolocation' in navigator ? (navigator.geolocation as Geolocation | undefined) : undefined;
+    if (!enabled || !geo) return;
     const id = geo.watchPosition(
       (pos) => {
         const next = { lat: pos.coords.latitude, lng: pos.coords.longitude };
