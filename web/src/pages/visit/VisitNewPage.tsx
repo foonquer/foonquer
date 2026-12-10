@@ -55,7 +55,7 @@ export function VisitNewPage() {
             <img src={location} alt="" width={20} height={24} />
             현장인증
           </span>
-          <span className={styles.methodSub}>위치 확인 · 갤러리 음식사진</span>
+          <span className={styles.methodSub}>위치 확인 · 카메라로 음식사진</span>
           <span className={styles.methodText}>영수증이 없어도 방문을 확인할 수 있어요.</span>
         </Link>
 

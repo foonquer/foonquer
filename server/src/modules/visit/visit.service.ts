@@ -7,12 +7,10 @@ import { addSeconds, kstStartOfToday, toKstIso, toKstIsoOrNull } from '../../com
 import { env } from '../../config/env';
 import { Prisma } from '../../generated/prisma/client';
 import { prisma } from '../../lib/prisma';
-import { readStoredPhotoMeta } from '../../lib/exif';
 import { createReadUrl } from '../../lib/storage';
 import { refreshRestaurantStat } from '../restaurant/restaurant-stat-calc';
 import { RestaurantError } from '../restaurant/restaurant.errors';
 import { grantReward } from '../reward/reward.service';
-import { UPLOAD_PURPOSES } from '../upload/upload-purpose';
 import { assertUploadedImage } from '../upload/uploaded-image';
 import { checkFoodPhoto, isDishOnMenu } from './food-photo';
 import { withSubjectParticle } from '../../common/josa';
@@ -59,10 +57,6 @@ function stayView(checkinAt: Date | null, now: Date, staySec: number) {
   };
 }
 
-/** 사진 EXIF 위치가 가게에서 이보다 멀면 다른 곳 사진으로 본다 (m) */
-const PHOTO_DISTANCE_LIMIT_M = 300;
-/** 사진 EXIF 촬영 시각이 위치 확인보다 이만큼 이전이면 오래된 사진으로 본다 (시간) */
-const PHOTO_MAX_AGE_HOURS = 24;
 /** 영수증은 결제 후 7일 안에만 인증 */
 const RECEIPT_VALID_DAYS = 7;
 
@@ -175,46 +169,32 @@ async function completeVerification(
 }
 
 /**
- * 음식 사진을 찍은 곳·시각 (2026-12-10)
- * - CAMERA: 앱에서 바로 찍었으니 찍은 순간 내 위치(capture*)가 가게 100m 안이어야 한다. 시각은 지금
- * - GALLERY: 서버가 파일 EXIF를 직접 읽어, 위치가 있으면 가게 300m 안, 시각이 있으면 위치 확인 전 너무 오래된 사진이 아니어야.
- *   폰이 위치를 지운 사진은 위치 확인 + 대기 시간 + AI 음식 확인으로만 거른다
+ * 음식 사진을 찍은 곳·시각 (2026-12-10) — 현장 사진은 앱 카메라로 바로 찍은 것만 받는다 (갤러리 업로드 없음).
+ * 찍은 순간 내 위치(capture*)가 가게 100m 안이어야 하고, 시각은 지금
  */
-async function photoPlaceAndTime(
+function photoPlaceAndTime(
   body: OnSiteBody,
   restaurant: { lat: Prisma.Decimal; lng: Prisma.Decimal },
-  checkinAt: Date,
   now: Date,
-): Promise<{ lat?: number; lng?: number; takenAt: Date | null }> {
-  const shopLat = restaurant.lat.toNumber();
-  const shopLng = restaurant.lng.toNumber();
-  if (body.source === 'CAMERA') {
-    if (body.captureLat === undefined || body.captureLng === undefined) {
-      throw new AppError(VisitError.CAPTURE_LOCATION_REQUIRED);
-    }
-    const distanceM = Math.round(
-      distanceBetween(body.captureLat, body.captureLng, shopLat, shopLng),
-    );
-    if (distanceM > ALLOWED_DISTANCE_M) {
-      throw new AppError(VisitError.PHOTO_TOO_FAR, undefined, {
-        distanceM,
-        allowedM: ALLOWED_DISTANCE_M,
-      });
-    }
-    return { lat: body.captureLat, lng: body.captureLng, takenAt: now };
+): { lat: number; lng: number; takenAt: Date } {
+  if (body.captureLat === undefined || body.captureLng === undefined) {
+    throw new AppError(VisitError.CAPTURE_LOCATION_REQUIRED);
   }
-
-  const meta = await readStoredPhotoMeta(body.sitePhotoKey, UPLOAD_PURPOSES.SITE_PHOTO.bucket);
-  const takenAt = meta.takenAt ? new Date(meta.takenAt) : null;
-  if (takenAt && takenAt.getTime() < checkinAt.getTime() - PHOTO_MAX_AGE_HOURS * 3600_000) {
-    throw new AppError(VisitError.PHOTO_MISMATCH);
+  const distanceM = Math.round(
+    distanceBetween(
+      body.captureLat,
+      body.captureLng,
+      restaurant.lat.toNumber(),
+      restaurant.lng.toNumber(),
+    ),
+  );
+  if (distanceM > ALLOWED_DISTANCE_M) {
+    throw new AppError(VisitError.PHOTO_TOO_FAR, undefined, {
+      distanceM,
+      allowedM: ALLOWED_DISTANCE_M,
+    });
   }
-  if (meta.lat !== undefined && meta.lng !== undefined) {
-    if (distanceBetween(meta.lat, meta.lng, shopLat, shopLng) > PHOTO_DISTANCE_LIMIT_M) {
-      throw new AppError(VisitError.PHOTO_MISMATCH);
-    }
-  }
-  return { lat: meta.lat, lng: meta.lng, takenAt };
+  return { lat: body.captureLat, lng: body.captureLng, takenAt: now };
 }
 
 /** VISIT-01 현장 위치 확인 */
@@ -289,7 +269,7 @@ export async function completeOnSite(
   await assertCanVerify(userId, restaurant.id, now, visit.id);
   await assertUploadedImage(userId, 'SITE_PHOTO', body.sitePhotoKey);
 
-  const photo = await photoPlaceAndTime(body, restaurant, visit.checkinAt, now);
+  const photo = photoPlaceAndTime(body, restaurant, now);
   // 음식이 보이는지, 이 가게 종류 음식인지 (Gemini). 확인하지 못하면 막지 않고, 아니면 다른 사진으로 다시
   const food = await checkFoodPhoto(body.sitePhotoKey, {
     name: restaurant.name,

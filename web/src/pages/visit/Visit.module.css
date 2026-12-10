@@ -323,27 +323,6 @@
   color: var(--mk-muted);
 }
 
-/* 사진 고르기 */
-.picker {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 220px;
-  border: 1.5px dashed var(--mk-line-strong);
-  border-radius: 22px;
-  background: var(--mk-white);
-  font-size: 13px;
-  color: var(--mk-muted);
-  cursor: pointer;
-}
-
-.picker[data-disabled='true'] {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
 /* 카메라로 바로 찍기 */
 .camera {
   display: flex;
@@ -385,11 +364,6 @@
 .stayText {
   font-size: 13px;
   color: var(--mk-muted);
-}
-
-.picker span:first-child {
-  font-size: 34px;
-  color: var(--mk-green);
 }
 
 .preview {

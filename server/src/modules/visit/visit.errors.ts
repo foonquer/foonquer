@@ -50,7 +50,8 @@ export const VisitError = defineErrors({
   CAPTURE_LOCATION_REQUIRED: {
     status: 400,
     code: 'CAPTURE_LOCATION_REQUIRED',
-    message: '카메라로 찍을 땐 지금 위치를 같이 확인해요. 위치 권한을 허용해 주세요.',
+    message:
+      '현장 사진은 앱 카메라로 바로 찍어 주세요. 찍을 때 지금 위치를 같이 확인하니 위치 권한도 허용해 주세요.',
   },
   PHOTO_TOO_FAR: {
     status: 400,
