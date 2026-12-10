@@ -15,7 +15,7 @@ import { useMyLook } from '../../lib/myLook';
 import { wearingOf } from '../../lib/wearing';
 import styles from './MyPage.module.css';
 
-/** 내 정보 탭: 프로필 카드(USER-04), 시즌 나의 기록과 메뉴 숫자(USER-08) */
+/** 내 정보 탭: 프로필 카드(USER-04, 누르면 남에게 보이는 내 프로필), 프로필 수정, 시즌 나의 기록과 메뉴 숫자(USER-08) */
 export function MyPage() {
   const me = useAsync(getMe, []);
   const summary = useAsync(getMySummary, []).data;
@@ -40,7 +40,12 @@ export function MyPage() {
         {me.error ? (
           <EmptyState title={errorMessage(me.error)} onRetry={me.reload} />
         ) : (
-          <Link to="/me/profile" className={styles.profile} aria-label="프로필 수정">
+          // 다른 탐험가에게 보이는 내 프로필 (탐방러 프로필 화면, PROFILE-01)
+          <Link
+            to={me.data ? `/users/${me.data.id}` : '/me'}
+            className={styles.profile}
+            aria-label="내 프로필 보기"
+          >
             <MukkaebiAvatar
               size={64}
               stage={look?.stage}
@@ -62,6 +67,8 @@ export function MyPage() {
             <img src={chevron} alt="" width={6} height={11} />
           </Link>
         )}
+
+        <MenuList items={[{ label: '프로필 수정', to: '/me/profile' }]} />
 
         {summary?.season && record && (
           <Link

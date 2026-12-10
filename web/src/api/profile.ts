@@ -72,8 +72,8 @@ export type MemberProfile = {
   nickname: string | null;
   profileImageUrl: string | null;
   bio: string | null;
-  /** 프로필 링크: 소개글 아래 이름만 링크로 */
-  link: ProfileLink | null;
+  /** 프로필 링크 (최대 3개): 소개글 아래 이름만 링크로 */
+  links: ProfileLink[];
   /** 신뢰 온도 — 내 프로필일 때만 (다른 사람은 null) */
   trustTemp: number | null;
   /** 리뷰어 단계 — 다른 사람은 잎새 이상일 때만 */

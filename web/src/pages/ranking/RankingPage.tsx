@@ -10,7 +10,7 @@ import { getMemberProfile } from '../../api/profile';
 import { getMe } from '../../api/users';
 import mukkaebi from '../../assets/illust/mukkaebi.svg';
 import { LinkifiedText } from '../../components/LinkifiedText';
-import { ProfileLinkView } from '../../components/ProfileLinkView';
+import { ProfileLinksView } from '../../components/ProfileLinkView';
 import { MukkaebiBody } from '../../components/MukkaebiFigure';
 import { Screen } from '../../components/Screen';
 import { SeasonSelect } from '../../components/SeasonSelect';
@@ -495,7 +495,7 @@ function SelectedCard({
                 <LinkifiedText text={p.bio} />
               </p>
             )}
-            {p?.link && <ProfileLinkView link={p.link} />}
+            {p && <ProfileLinksView links={p.links} />}
             {p && (
               <p className={styles.profileStats}>
                 {joinDot([

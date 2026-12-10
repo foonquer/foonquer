@@ -10,11 +10,13 @@ import {
   NICKNAME_MAX,
   NICKNAME_PATTERN,
   PROFILE_IMAGE_ACCEPT,
+  PROFILE_LINK_MAX,
   removeProfileImage,
   updateProfile,
   type AgeGroup,
   type Gender,
   type MyProfile,
+  type ProfileLink,
 } from '../../api/users';
 import { AppHeader } from '../../components/AppHeader';
 import { BottomSheet } from '../../components/BottomSheet';
@@ -71,8 +73,9 @@ function ProfileForm({ me }: { me: MyProfile }) {
   const [gender, setGender] = useState<Gender | null>(me.gender);
   const [ageGroup, setAgeGroup] = useState<AgeGroup | null>(me.ageGroup);
   const [bio, setBio] = useState(me.bio ?? '');
-  const [linkUrl, setLinkUrl] = useState(me.link?.url ?? '');
-  const [linkName, setLinkName] = useState(me.link?.name ?? '');
+  // 배포 순서상 서버가 아직 links를 안 줄 수 있다 (웹이 먼저 배포된 몇 분)
+  const myLinks: ProfileLink[] = me.links ?? [];
+  const [linkRows, setLinkRows] = useState(myLinks.length > 0 ? myLinks : [{ url: '', name: '' }]);
   const [check, setCheck] = useState<Check | null>(null);
   const [saving, setSaving] = useState(false);
   const [photo, setPhoto] = useState(me.profileImageUrl);
@@ -122,30 +125,36 @@ function ProfileForm({ me }: { me: MyProfile }) {
   }, [value, nicknameChanged]);
 
   const current = nicknameChanged && check?.nickname === value ? check : null;
-  // 프로필 링크: 둘 다 비우면 지우고, 하나만 있거나 주소가 http(s)가 아니면 저장하지 않는다
-  const url = linkUrl.trim();
-  const name = linkName.trim();
-  const link = url || name ? { url, name } : null;
-  const linkError =
-    link === null
+  // 프로필 링크: 주소·이름을 둘 다 비운 줄은 빼고, 하나만 있거나 주소가 http(s)가 아니면 저장하지 않는다
+  const linkRowsTrimmed = linkRows.map((l) => ({ url: l.url.trim(), name: l.name.trim() }));
+  const linkErrors = linkRowsTrimmed.map((l) =>
+    !l.url && !l.name
       ? null
-      : !/^https?:\/\/\S+$/i.test(url)
+      : !/^https?:\/\/\S+$/i.test(l.url)
         ? 'https://로 시작하는 주소를 적어 주세요'
-        : !name
+        : !l.name
           ? '링크에 보여 줄 이름을 적어 주세요'
-          : null;
-  const linkChanged =
-    (link?.url ?? '') !== (me.link?.url ?? '') || (link?.name ?? '') !== (me.link?.name ?? '');
+          : null,
+  );
+  const hasLinkError = linkErrors.some((e) => e !== null);
+  const links = linkRowsTrimmed.filter((l) => l.url || l.name);
+  const linkChanged = JSON.stringify(links) !== JSON.stringify(myLinks);
+  const setLinkRow = (i: number, patch: Partial<{ url: string; name: string }>) =>
+    setLinkRows((rows) => rows.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const removeLinkRow = (i: number) =>
+    setLinkRows((rows) =>
+      rows.length > 1 ? rows.filter((_, j) => j !== i) : [{ url: '', name: '' }],
+    );
   const changes = {
     ...(nicknameChanged ? { nickname: value } : {}),
     ...(gender && gender !== me.gender ? { gender } : {}),
     ...(ageGroup && ageGroup !== me.ageGroup ? { ageGroup } : {}),
     ...(bio.trim() !== (me.bio ?? '') ? { bio: bio.trim() || null } : {}),
-    ...(linkChanged ? { link } : {}),
+    ...(linkChanged ? { links } : {}),
   };
   const dirty = Object.keys(changes).length > 0;
   const canSave =
-    dirty && (!nicknameChanged || current?.status === 'ok') && linkError === null && !saving;
+    dirty && (!nicknameChanged || current?.status === 'ok') && !hasLinkError && !saving;
 
   const save = async () => {
     if (!canSave) return;
@@ -275,25 +284,60 @@ function ProfileForm({ me }: { me: MyProfile }) {
           </p>
         </div>
 
-        <TextField
-          label="링크 주소"
-          value={linkUrl}
-          onChange={setLinkUrl}
-          maxLength={255}
-          inputMode="url"
-          placeholder="https://blog.naver.com/…"
-          status={linkError && url ? 'error' : undefined}
-          message={linkError && url ? linkError : undefined}
-        />
-        <TextField
-          label="링크 이름"
-          value={linkName}
-          onChange={(v) => setLinkName([...v].slice(0, 20).join(''))}
-          placeholder="예: 내 블로그"
-          status={linkError && !url ? 'error' : undefined}
-          message={linkError && !url ? linkError : undefined}
-          hint="프로필에는 이 이름만 보이고, 누르면 링크 주소로 가요"
-        />
+        <div className={styles.field}>
+          <span className={styles.fieldLabel}>
+            링크 ({links.length}/{PROFILE_LINK_MAX})
+          </span>
+          {linkRows.map((l, i) => {
+            const error = linkErrors[i];
+            const urlEmpty = !l.url.trim();
+            return (
+              <div key={i} className={styles.linkRow}>
+                <div className={styles.linkHead}>
+                  <span className={styles.linkNo}>링크 {i + 1}</span>
+                  {(linkRows.length > 1 || l.url || l.name) && (
+                    <button
+                      type="button"
+                      className={styles.linkRemove}
+                      onClick={() => removeLinkRow(i)}
+                      aria-label={`링크 ${i + 1} 지우기`}
+                    >
+                      지우기
+                    </button>
+                  )}
+                </div>
+                <TextField
+                  aria-label={`링크 ${i + 1} 주소`}
+                  value={l.url}
+                  onChange={(v) => setLinkRow(i, { url: v })}
+                  maxLength={255}
+                  inputMode="url"
+                  placeholder="https://blog.naver.com/…"
+                  status={error && !urlEmpty ? 'error' : undefined}
+                  message={error && !urlEmpty ? error : undefined}
+                />
+                <TextField
+                  aria-label={`링크 ${i + 1} 이름`}
+                  value={l.name}
+                  onChange={(v) => setLinkRow(i, { name: [...v].slice(0, 20).join('') })}
+                  placeholder="보여 줄 이름 (예: 내 블로그)"
+                  status={error && urlEmpty ? 'error' : undefined}
+                  message={error && urlEmpty ? error : undefined}
+                />
+              </div>
+            );
+          })}
+          {linkRows.length < PROFILE_LINK_MAX && (
+            <button
+              type="button"
+              className={styles.linkAdd}
+              onClick={() => setLinkRows((rows) => [...rows, { url: '', name: '' }])}
+            >
+              + 링크 추가
+            </button>
+          )}
+          <p className={styles.hint}>프로필에는 이름만 보이고, 누르면 링크 주소로 가요</p>
+        </div>
 
         <ChoiceGroup
           label="성별"

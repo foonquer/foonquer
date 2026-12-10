@@ -25,8 +25,7 @@ describe('PROFILE·PICK·REPORT·BLOCK', () => {
     const explorer = await createMember({
       nickname: '동네미식가',
       bio: '강서구 토박이 10년차',
-      linkUrl: 'https://blog.naver.com/mk',
-      linkName: '내 블로그',
+      links: [{ url: 'https://blog.naver.com/mk', name: '내 블로그' }],
     });
     const shops = await Promise.all([
       createRestaurant({ name: '옛날손칼국수' }),
@@ -64,7 +63,7 @@ describe('PROFILE·PICK·REPORT·BLOCK', () => {
     expect(res.body.data).toMatchObject({
       nickname: '동네미식가',
       bio: '강서구 토박이 10년차',
-      link: { url: 'https://blog.naver.com/mk', name: '내 블로그' },
+      links: [{ url: 'https://blog.naver.com/mk', name: '내 블로그' }],
       // 다른 사람의 신뢰 온도는 숫자를 주지 않고, 잎새(60°) 미만이면 단계도 주지 않는다
       trustTemp: null,
       trustLevel: null,

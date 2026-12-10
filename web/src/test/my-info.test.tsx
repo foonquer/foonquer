@@ -42,6 +42,10 @@ describe('내 정보 (USER-04)', () => {
 
     expect(await screen.findByText('아기깨비')).toBeInTheDocument();
     expect(screen.getByText('강서구 가양동 · 남성 · 20대')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '내 프로필 보기' })).toHaveAttribute(
+      'href',
+      '/users/1',
+    );
     expect(screen.getByRole('link', { name: '프로필 수정' })).toHaveAttribute(
       'href',
       '/me/profile',
@@ -65,7 +69,7 @@ describe('내 정보 먹깨비', () => {
     celebrationCount: 0,
   };
   const avatar = () =>
-    screen.getByRole('link', { name: '프로필 수정' }).querySelector('[data-figure]');
+    screen.getByRole('link', { name: '내 프로필 보기' }).querySelector('[data-figure]');
   /** 기본 먹깨비 그림 (내 먹깨비를 모를 때) */
   const defaultImage = () => avatar()?.querySelector(':scope[data-figure="false"] > img') ?? null;
   /** 내 먹깨비 (단계·착용 아이템으로 그린 것) */

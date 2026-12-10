@@ -5,7 +5,14 @@
   overflow-wrap: anywhere;
 }
 
-/* 프로필 링크 (소개글 아래 이름만) */
+/* 프로필 링크 (소개글 아래 이름만, 여러 개면 줄바꿈하며 나란히) */
+.profileLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+}
+
 .profileLink {
   display: inline-flex;
   align-items: center;

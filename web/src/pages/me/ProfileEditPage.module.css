@@ -149,3 +149,43 @@
 .sheetRow:last-of-type {
   margin-bottom: 16px;
 }
+
+/* 프로필 링크 한 줄 (주소 + 이름) */
+.linkRow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.linkHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.linkNo {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mk-muted);
+}
+
+.linkRemove {
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--mk-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.linkAdd {
+  height: 44px;
+  border: 1px dashed var(--mk-line);
+  border-radius: 14px;
+  background: var(--mk-white);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--mk-forest);
+  cursor: pointer;
+}
