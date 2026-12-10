@@ -1,4 +1,4 @@
-import { profileLinkOf } from '../user/user.service';
+import { profileLinksOf } from '../user/user.service';
 import { lockMember } from '../../common/db';
 import { AppError } from '../../common/errors/app-error';
 import { toPageResult } from '../../common/pagination';
@@ -170,7 +170,7 @@ export async function getMemberProfile(viewerId: bigint, userId: number) {
     nickname: member.nickname,
     profileImageUrl: publicImageUrl(member.profileImageKey),
     bio: member.bio,
-    link: profileLinkOf(member),
+    links: profileLinksOf(member.links),
     // 신뢰 온도는 본인에게만, 다른 사람에게는 잎새 이상일 때 리뷰어 단계만
     ...trustViewOf(member.trustTemp.toNumber(), member.id === viewerId),
     title: titleOf(titles, member.id),

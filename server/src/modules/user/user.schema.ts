@@ -78,6 +78,9 @@ export const profileSetupBody = z.object({
 export type ProfileSetupBody = z.infer<typeof profileSetupBody>;
 
 /** USER-05 (보낸 필드만 바꾼다) */
+/** 프로필 링크는 3개까지 */
+export const PROFILE_LINK_MAX = 3;
+
 export const profileUpdateBody = z.object({
   nickname: nicknameField.optional(),
   gender: genderField.optional(),
@@ -90,20 +93,23 @@ export const profileUpdateBody = z.object({
     .refine((v) => [...v].length <= 60, { error: 'BIO_TOO_LONG' })
     .nullable()
     .optional(),
-  /** 프로필 링크 (주소 + 보여 줄 이름, null이면 지움) — 소개글 아래 이름만 링크로 보여 준다 */
-  link: z
-    .object({
-      url: z
-        .string()
-        .trim()
-        .max(255, { error: 'INVALID_LINK' })
-        .regex(/^https?:\/\/[^\s/$.?#][^\s]*$/i, { error: 'INVALID_LINK' }),
-      name: z
-        .string()
-        .trim()
-        .min(1, { error: 'INVALID_LINK' })
-        .refine((v) => [...v].length <= 20, { error: 'INVALID_LINK' }),
-    })
+  /** 프로필 링크 (최대 3개, 주소 + 보여 줄 이름, null·빈 배열이면 지움) — 소개글 아래 이름만 링크로 보여 준다 */
+  links: z
+    .array(
+      z.object({
+        url: z
+          .string()
+          .trim()
+          .max(255, { error: 'INVALID_LINK' })
+          .regex(/^https?:\/\/[^\s/$.?#][^\s]*$/i, { error: 'INVALID_LINK' }),
+        name: z
+          .string()
+          .trim()
+          .min(1, { error: 'INVALID_LINK' })
+          .refine((v) => [...v].length <= 20, { error: 'INVALID_LINK' }),
+      }),
+    )
+    .max(PROFILE_LINK_MAX, { error: 'INVALID_LINK' })
     .nullable()
     .optional(),
 });

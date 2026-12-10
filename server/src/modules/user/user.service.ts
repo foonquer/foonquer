@@ -187,7 +187,7 @@ export async function getMyProfile(userId: bigint, now = new Date()) {
     gender: member.gender,
     ageGroup: member.ageGroup,
     bio: member.bio,
-    link: profileLinkOf(member),
+    links: profileLinksOf(member.links),
     status: member.status,
     /** 운영자(role = A)면 웹에서 운영 관리(신고·문의 처리) 메뉴를 보여 준다 */
     isAdmin: member.role === 'A',
@@ -203,7 +203,7 @@ export async function updateMyProfile(userId: bigint, body: ProfileUpdateBody, n
     body.gender === undefined &&
     body.ageGroup === undefined &&
     body.bio === undefined &&
-    body.link === undefined
+    body.links === undefined
   ) {
     throw new AppError(UserError.NO_FIELDS_TO_UPDATE);
   }
@@ -213,10 +213,7 @@ export async function updateMyProfile(userId: bigint, body: ProfileUpdateBody, n
   if (body.gender !== undefined) data.gender = body.gender;
   if (body.ageGroup !== undefined) data.ageGroup = body.ageGroup;
   if (body.bio !== undefined) data.bio = body.bio || null;
-  if (body.link !== undefined) {
-    data.linkUrl = body.link?.url ?? null;
-    data.linkName = body.link?.name ?? null;
-  }
+  if (body.links !== undefined) data.links = body.links?.length ? body.links : Prisma.DbNull;
 
   // 지금과 똑같은 닉네임은 변경으로 세지 않는다.
   if (body.nickname !== undefined && body.nickname !== member.nickname) {
@@ -257,11 +254,22 @@ export async function updateMyProfile(userId: bigint, body: ProfileUpdateBody, n
     gender: updated.gender,
     ageGroup: updated.ageGroup,
     bio: updated.bio,
-    link: profileLinkOf(updated),
+    links: profileLinksOf(updated.links),
   };
 }
 
-/** 프로필 링크 (주소와 이름이 둘 다 있을 때만) */
-export function profileLinkOf(m: { linkUrl: string | null; linkName: string | null }) {
-  return m.linkUrl && m.linkName ? { url: m.linkUrl, name: m.linkName } : null;
+/** 프로필 링크 목록 (links JSON에서 주소·이름이 다 있는 것만, 저장한 순서대로) */
+export function profileLinksOf(links: Prisma.JsonValue | null): { url: string; name: string }[] {
+  if (!Array.isArray(links)) return [];
+  return links.flatMap((l) =>
+    l &&
+    typeof l === 'object' &&
+    !Array.isArray(l) &&
+    typeof l.url === 'string' &&
+    typeof l.name === 'string' &&
+    l.url &&
+    l.name
+      ? [{ url: l.url, name: l.name }]
+      : [],
+  );
 }

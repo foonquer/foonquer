@@ -32,10 +32,8 @@ model Member {
   profileImageKey         String?                   @map("profile_image_key") @db.VarChar(255)
   /// 탐방러 프로필 소개글 (선택, 60자) — 2026-10-13 인플루언서 소개글 결정, ERD v1.2
   bio                     String?                   @db.VarChar(60)
-  /// 프로필 링크 주소 (http·https, 2026-12-10) — 소개글 아래 link_name으로 보여 주고 누르면 연다
-  linkUrl                 String?                   @map("link_url") @db.VarChar(255)
-  /// 프로필 링크 이름 (20자, 예: 내 블로그) — link_url과 같이 있거나 같이 없다
-  linkName                String?                   @map("link_name") @db.VarChar(20)
+  /// 프로필 링크 (2026-12-10, 최대 3개) — [{ "url": http·https 255자, "name": 20자 }] 순서대로. 소개글 아래 이름만 보여 주고 누르면 연다. null이면 없음
+  links                   Json?
   /// 대표 칭호 종류 — A 업적 칭호(rep_title_ref = achievement.id) / T 시즌 티어 칭호(rep_title_ref = season_region_stat.id, 지금 티어 이름으로 보여 준다) · null이면 이번 시즌 가장 높은 티어 칭호 (ERD v1.2)
   repTitleType            String?                   @map("rep_title_type") @db.Char(1)
   repTitleRef             BigInt?                   @map("rep_title_ref")
