@@ -165,7 +165,7 @@ function Detail({
             disabled={saving}
             onClick={toggleSave}
           >
-            {r.my.isSaved ? '저장됨' : '저장하기'}
+            {r.my.isSaved ? '찜함' : '찜하기'}
           </Button>
           {mainAction}
         </div>
