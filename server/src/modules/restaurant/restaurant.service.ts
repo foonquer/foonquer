@@ -10,7 +10,13 @@ import { loadMyStates, myStateOf } from './my-state';
 import { RestaurantError } from './restaurant.errors';
 import type { RestaurantLocationQuery } from './restaurant.schema';
 import { REVISIT_INTENT_MIN_SCORE } from './restaurant-stat-calc';
-import { coverImageUrlOf, detailStatsOf, myOverallOf, ratingOf } from './restaurant-stats';
+import {
+  coverImageUrlOf,
+  detailStatsOf,
+  myOverallOf,
+  ratingOf,
+  storeOverallOf,
+} from './restaurant-stats';
 import { activeMapaeReportCount } from '../mapae/mapae.service';
 
 /** 숨김(H) 가게는 없는 것처럼 404. 폐업(C)은 기록 확인을 위해 보여 준다 */
@@ -190,6 +196,8 @@ export async function getRestaurantDetail(
     businessHours,
     businessStatus: businessStatusOf(businessHours, now),
     rating: ratingOf(r.restaurantStat),
+    /** 가게 종합 평점 (5항목 단순 평균, 모두에게 같다) — 맛 별점 아래, 누르면 항목별 평균 */
+    storeOverall: storeOverallOf(r.restaurantStat),
     // 항목별 평균의 맛 자리에 보이는 "내 종합" + 계산 보기 시트 (피그마 3-2)
     myOverall: myOverallOf(r.restaurantStat, weights),
     hasMapae: r.hasMapae,

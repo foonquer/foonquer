@@ -17,7 +17,7 @@ export const RECO_REASON: Record<RecommendationType, string> = {
 export const RECO_EMPTY: Record<RecommendationType, string> = {
   LOCAL_POPULAR: '동네 주민이 방문 인증한 가게가 생기면 보여 드려요.',
   REVISIT: '방문한 사람이 5명 넘는 가게부터 재방문율로 골라요.',
-  RATING: '인증 평가가 5개 넘는 가게부터 평점으로 골라요.',
+  RATING: '인증 평가가 있는 가게를 평점으로 골라요.',
 };
 
 export function parseRecoType(value: string | null): RecommendationType {

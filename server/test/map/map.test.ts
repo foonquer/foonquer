@@ -107,7 +107,7 @@ describe('MAP-01 GET /map/restaurants — 조회·필터', () => {
     });
     expect(byName['저장']).toMatchObject({ conquestState: 'NOT_CONQUERED', isSaved: true });
     expect(byName['남이정복']).toMatchObject({ conquestState: 'NOT_CONQUERED' });
-    // 핀 옆 별점: 리뷰 5개 미만이면 숫자 없이 리뷰 수만
+    // 핀 옆 별점: 리뷰가 1개라도 있으면 바로 숫자 (없으면 null)
     expect(byName['저장'].rating).toEqual({ score: null, reviewCount: 0 });
     await prisma.restaurantStat.create({
       data: { restaurantId: savedOne.id, reviewCount: 3, displayScore: 4.2 },
@@ -119,7 +119,7 @@ describe('MAP-01 GET /map/restaurants — 조회·필터', () => {
     const rating = Object.fromEntries(
       again.body.data.items.map((i: { name: string; rating: unknown }) => [i.name, i.rating]),
     );
-    expect(rating['저장']).toEqual({ score: null, reviewCount: 3 });
+    expect(rating['저장']).toEqual({ score: 4.2, reviewCount: 3 });
     expect(rating['남이정복']).toEqual({ score: 4.4, reviewCount: 7 });
   });
 

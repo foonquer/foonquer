@@ -28,7 +28,7 @@ export function RestaurantCard({ item, note }: Props) {
           <StarIcon /> {score} 맛
         </>
       ) : (
-        noRatingText(item.rating.reviewCount, true)
+        noRatingText(true)
       )}
       {rest && ` · ${rest}`}
     </>

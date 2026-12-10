@@ -66,7 +66,7 @@ export function RestaurantReviewsPage() {
                 </div>
               </div>
             ) : (
-              <p className={styles.summaryText}>{noRatingText(r?.rating.reviewCount ?? 0)}</p>
+              <p className={styles.summaryText}>{noRatingText()}</p>
             )}
             <ScoreStats r={r} />
           </section>

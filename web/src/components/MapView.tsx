@@ -10,7 +10,6 @@ import type { Bounds, MapRestaurant } from '../api/restaurants';
 import pinConquered from '../assets/illust/pin-conquered.svg';
 import pinUnconquered from '../assets/illust/pin-unconquered.svg';
 import { KAKAO_MAP_KEY } from '../lib/config';
-import { MIN_REVIEWS_FOR_RATING } from '../lib/format';
 import { metersBetween } from '../lib/geo';
 import {
   loadKakaoMaps,
@@ -30,7 +29,7 @@ export type MapPin = Pick<
   MapRestaurant,
   'restaurantId' | 'name' | 'lat' | 'lng' | 'conquestState'
 > &
-  /** 있으면 핀 옆에 별점(★ 4.5) 또는 모이는 중(평가 3/5) */
+  /** 별점이 있으면 핀 옆에 ★ 4.5 */
   Partial<Pick<MapRestaurant, 'rating'>> & {
     /** 있으면 핀 그림 대신 이 사람들 동그라미를 띄운다 (모임 지도: 같이 간 모임원) */
     avatars?: { letter: string; color: string }[];
@@ -125,18 +124,11 @@ function setWalking(el: HTMLElement, walking: boolean) {
   el.dataset.walking = String(walking);
 }
 
-/**
- * 핀 옆 별점 칩: 리뷰 5개부터 "★ 4.5", 그 전에는 "평가 3/5"(모이는 중). 리뷰가 없으면 달지 않는다
- */
+/** 핀 옆 별점 칩 "★ 4.5" (리뷰 1개부터). 별점이 없으면 달지 않는다 */
 function ratingChip(rating: MapPin['rating']) {
-  if (!rating || (rating.score === null && rating.reviewCount === 0)) return null;
+  if (rating?.score == null) return null;
   const chip = document.createElement('span');
   chip.className = styles.pinRating;
-  if (rating.score === null) {
-    chip.dataset.collecting = 'true';
-    chip.textContent = `평가 ${Math.min(rating.reviewCount, MIN_REVIEWS_FOR_RATING)}/${MIN_REVIEWS_FOR_RATING}`;
-    return chip;
-  }
   const star = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   star.setAttribute('viewBox', '0 0 24 24');
   star.setAttribute('aria-hidden', 'true');
@@ -154,12 +146,7 @@ function pinElement(pin: MapPin, selected: boolean, onClick: () => void) {
   button.className = styles.pin;
   button.dataset.selected = String(selected);
   const rating = pin.rating;
-  const ratingText =
-    rating?.score != null
-      ? ` · 맛 ${rating.score.toFixed(1)}`
-      : rating?.reviewCount
-        ? ` · 평가 ${Math.min(rating.reviewCount, MIN_REVIEWS_FOR_RATING)}/${MIN_REVIEWS_FOR_RATING}`
-        : '';
+  const ratingText = rating?.score != null ? ` · 맛 ${rating.score.toFixed(1)}` : '';
   button.setAttribute(
     'aria-label',
     `${pin.name} (${pin.conquestState === 'CONQUERED' ? '정복 완료' : '미정복'}${ratingText})`,

@@ -10,10 +10,10 @@ import { FoodImage } from '../../components/FoodImage';
 import { ReviewCard } from '../../components/ReviewCard';
 import { Screen } from '../../components/Screen';
 import { EmptyState, Loading } from '../../components/StateViews';
-import { MyOverallSheet, TasteCriteriaSheet } from '../../components/TasteSheets';
+import { StoreOverallSheet, TasteCriteriaSheet } from '../../components/TasteSheets';
 import { useToast } from '../../components/Toast';
 import { ApiError, errorMessage } from '../../lib/api';
-import { formatDistance, formatScore, joinDot, MIN_REVIEWS_FOR_RATING } from '../../lib/format';
+import { formatDistance, formatScore, joinDot } from '../../lib/format';
 import { eunNeun } from '../../lib/korean';
 import { scoreBand, tasteCriterion } from '../../lib/taste';
 import { useAsync } from '../../lib/useAsync';
@@ -110,7 +110,8 @@ function Detail({
   );
   const score = formatScore(r.rating.score);
   const myScore = formatScore(r.my.myScore);
-  const overall = formatScore(r.myOverall.score);
+  // 가게 종합 평점 (모두에게 같은 5항목 단순 평균)
+  const overall = formatScore(r.storeOverall?.score);
   const closed = r.status === 'C';
   const hours = businessLine(r.businessStatus);
 
@@ -199,20 +200,19 @@ function Detail({
             )}
           </div>
         ) : (
-          <CollectingCard
-            reviewCount={r.rating.reviewCount}
+          <NoRatingCard
             firstConquest={r.my.conquestState !== 'CONQUERED' && !r.my.conqueredInPastSeason}
           />
         )}
-        {/* 종합 평점(내 취향 비중 반영) — 누르면 항목별 평균과 비중 */}
+        {/* 가게 종합 평점 — 누르면 항목별 평균 */}
         {score && overall && (
           <button
             type="button"
             className={styles.overall}
             onClick={() => setOverallOpen(true)}
-            aria-label={`내 종합 평점 ${overall}, 항목별 평균 보기`}
+            aria-label={`종합 평점 ${overall}, 항목별 평균 보기`}
           >
-            <span className={styles.overallLabel}>내 종합 평점</span>
+            <span className={styles.overallLabel}>종합 평점</span>
             <span className={styles.overallScore}>
               <StarIcon /> {overall}
             </span>
@@ -329,12 +329,13 @@ function Detail({
           reasons={situation.reasons}
         />
       )}
-      <MyOverallSheet
-        open={overallOpen}
-        onClose={() => setOverallOpen(false)}
-        tasteScore={r.rating.score}
-        myOverall={r.myOverall}
-      />
+      {r.storeOverall && (
+        <StoreOverallSheet
+          open={overallOpen}
+          onClose={() => setOverallOpen(false)}
+          storeOverall={r.storeOverall}
+        />
+      )}
       <TasteCriteriaSheet
         open={criteriaOpen}
         onClose={() => setCriteriaOpen(false)}
@@ -347,41 +348,15 @@ function Detail({
   );
 }
 
-/**
- * 리뷰 5개 전: 별점 숫자는 숨기고 모이는 중인 것을 보여 준다 (피그마 상세 v3 "별점 모이는 중").
- * 평가가 적을 때는 한두 명의 점수에 크게 흔들려서 숫자를 보여 주지 않는다
- */
-function CollectingCard({
-  reviewCount,
-  firstConquest,
-}: {
-  reviewCount: number;
-  firstConquest: boolean;
-}) {
-  const count = Math.min(reviewCount, MIN_REVIEWS_FOR_RATING);
-  const left = MIN_REVIEWS_FOR_RATING - count;
+/** 아직 별점이 없는 가게 (인증 리뷰 0개): 첫 별점부터 바로 보인다는 안내 + 첫 정복 보상 */
+function NoRatingCard({ firstConquest }: { firstConquest: boolean }) {
   return (
-    <section className={styles.collecting} aria-label="별점이 모이는 중">
+    <section className={styles.collecting} aria-label="아직 별점이 없어요">
       <p className={styles.collectingTitle}>
-        <StarIcon /> 별점이 모이는 중이에요
+        <StarIcon /> 아직 별점이 없어요
       </p>
-      <div className={styles.collectingBar}>
-        <span
-          role="progressbar"
-          aria-label="인증 평가"
-          aria-valuemin={0}
-          aria-valuemax={MIN_REVIEWS_FOR_RATING}
-          aria-valuenow={count}
-        >
-          <span style={{ width: `${(count / MIN_REVIEWS_FOR_RATING) * 100}%` }} />
-        </span>
-        <strong>
-          인증 평가 {count} / {MIN_REVIEWS_FOR_RATING}
-        </strong>
-      </div>
       <p className={styles.collectingText}>
-        {left}명만 더 평가하면 신뢰 별점이 공개돼요. 평가가 적을 때는 한두 명의 점수에 크게 흔들려서
-        아직 숫자를 보여 주지 않아요.
+        방문 인증하고 첫 별점을 남겨 보세요. 남기면 바로 여기에 보여요.
       </p>
       {firstConquest && (
         <p className={styles.collectingReward}>🎁 지금 정복하면 새 가게 첫 정복 보상 +100P</p>

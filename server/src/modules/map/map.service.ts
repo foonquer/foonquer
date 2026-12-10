@@ -98,7 +98,7 @@ export async function getMapRestaurants(userId: bigint, q: MapRestaurantsQuery) 
       conquestState: state.conquestState,
       conqueredInPastSeason: state.conqueredInPastSeason,
       isSaved: state.isSaved,
-      // 핀 옆 별점 (리뷰 5개 미만이면 score null, reviewCount로 "평가 3/5")
+      // 핀 옆 별점 (리뷰가 없으면 score null)
       rating: ratingOf(r.restaurantStat),
     };
   });

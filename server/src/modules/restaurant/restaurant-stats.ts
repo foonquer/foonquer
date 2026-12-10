@@ -25,15 +25,16 @@ function percent(part: number, whole: number) {
 }
 
 /**
- * 인증 리뷰가 이만큼 있어야 가게 별점을 보여 준다 (신뢰 별점 검증 보고서 2026-11-12: 리뷰 5개 미만은 숨김,
- * 모든 가게에 똑같이). 맛 별점 순 추천(RECO-01 RATING)·상황 추천 후보도 같은 기준
+ * 인증 리뷰가 이만큼 있어야 가게 별점을 보여 준다. 맛 별점 순 추천(RECO-01 RATING)·상황 추천 후보도 같은 기준.
+ * 2026-12-11: 리뷰 5개 전에도 바로 보이게 1개부터로 (원래 신뢰 별점 검증 보고서 2026-11-12의 5개 미만 숨김).
+ * 리뷰가 적을 때 흔들리는 것은 display_score의 사전 평균(C × m)이 눌러 준다
  */
-export const MIN_REVIEWS_FOR_RATING = 5;
+export const MIN_REVIEWS_FOR_RATING = 1;
 
 /**
  * rating { score: 신뢰도 가중 별점 R, reviewCount }.
  * R = (C × m + Σ(w × r)) / (C + Σw)은 리뷰 쪽이 restaurant_stat.display_score에 계산해 둔다(ERD v1.0).
- * 리뷰가 5개 미만이거나 아직 계산 전이면 null → 화면에 "리뷰 5개부터 별점이 보여요"(0개면 "아직 별점이 없어요")
+ * 리뷰가 없거나 아직 계산 전이면 null → 화면에 "아직 별점이 없어요"
  */
 export function ratingOf(stat: Stat) {
   if (!stat || stat.reviewCount < MIN_REVIEWS_FOR_RATING || stat.displayScore === null) {
@@ -77,6 +78,24 @@ export function detailStatsOf(stat: Stat) {
     photoReviewCount: stat?.photoReviewCount ?? 0,
     visitCount: stat?.visitCount ?? 0,
   };
+}
+
+/**
+ * 가게 종합 평점 (2026-12-11, 모두에게 같다): 맛·청결·양·서비스·가격 평균을 똑같은 비중으로 평균.
+ * 맛 평균은 맛 별점(rating.score), 평가가 없는 항목은 뺀다. 맛 별점이 없으면(리뷰 0개) null.
+ * 예) 맛 3.5·청결 3·양 2·서비스 3·가격 2 → 2.7
+ */
+export function storeOverallOf(stat: Stat) {
+  const taste = ratingOf(stat).score;
+  const d = detailStatsOf(stat);
+  const items = TASTE_KEYS.map((key) => ({
+    key,
+    average: key === 'taste' ? taste : d[key],
+  }));
+  const used = items.flatMap((i) => (i.average === null ? [] : [i.average]));
+  const score =
+    taste === null ? null : Math.round((used.reduce((a, b) => a + b, 0) / used.length) * 10) / 10;
+  return { score, items };
 }
 
 /**

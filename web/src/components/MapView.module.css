@@ -107,7 +107,7 @@
   transform: scale(1.12);
 }
 
-/* 핀 오른쪽 위에 붙는 별점 칩 (피그마 홈 v2): ★ 4.5 / 리뷰 5개 전에는 평가 3/5 */
+/* 핀 오른쪽 위에 붙는 별점 칩 (피그마 홈 v2): ★ 4.5 (리뷰 1개부터) */
 .pinRating {
   position: absolute;
   top: 12px;
@@ -132,13 +132,6 @@
   height: 12px;
   fill: #f2a234;
 }
-
-.pinRating[data-collecting='true'] {
-  border-color: var(--mk-line);
-  font-weight: 500;
-  color: var(--mk-muted);
-}
-
 /* 가게 이름은 핀 아래에 붙인다 (핀 끝이 가게 좌표에 오도록 이름은 크기 계산에서 뺀다) */
 .pinLabel {
   position: absolute;
