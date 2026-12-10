@@ -49,10 +49,9 @@ export const completeOnSite = (
   verificationId: number,
   body: {
     sitePhotoKey: string;
-    /** CAMERA면 찍은 순간 내 위치(capture*)가 가게 100m 안이어야 한다. 갤러리 사진의 EXIF는 서버가 파일에서 읽는다 */
-    source: 'CAMERA' | 'GALLERY';
-    captureLat?: number;
-    captureLng?: number;
+    /** 앱 카메라로 찍은 순간 내 위치 — 가게 100m 안이어야 한다 (갤러리 업로드는 받지 않는다) */
+    captureLat: number;
+    captureLng: number;
     captureAccuracyM?: number;
   },
 ) =>

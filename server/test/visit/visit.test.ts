@@ -15,7 +15,6 @@ import {
   createVisit,
 } from '../helpers/fixtures';
 import * as storage from '../../src/lib/storage';
-import { jpegWithExif } from '../helpers/exif-jpeg';
 import { resetStorageMock } from '../helpers/storage-mock';
 
 vi.mock('../../src/lib/storage', async () =>
@@ -94,13 +93,15 @@ describe('VISIT-01·02 현장 인증', () => {
         .set('Authorization', bearer(me.id))
         .send({ restaurantId: Number(restaurant.id), lat, lng, accuracyM: 10 });
       const id = check.body.data.verificationId as number;
+      here = { captureLat: lat, captureLng: lng };
       return { me, id };
     }
+    let here = {};
     const send = (userId: bigint, id: number) =>
       request(app)
         .post(`/api/v1/visit-verifications/${id}/on-site`)
         .set('Authorization', bearer(userId))
-        .send({ sitePhotoKey: `site/${userId}/${randomUUID()}.jpg` });
+        .send({ sitePhotoKey: `site/${userId}/${randomUUID()}.jpg`, ...here });
 
     it('음식이 아니면 PHOTO_UNCLEAR로 막고, 위치 확인은 남아 다른 사진으로 다시 할 수 있다', async () => {
       const { me, id } = await readyCheck();
@@ -229,7 +230,8 @@ describe('VISIT-01·02 현장 인증', () => {
       .set('Authorization', bearer(me.id))
       .send({
         sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`,
-        photoTakenAt: new Date().toISOString(),
+        captureLat: lat,
+        captureLng: lng,
       });
     expect(photo.status).toBe(200);
     expect(photo.body.data).toMatchObject({ status: 'VERIFIED', reward: { point: 50 } });
@@ -279,7 +281,11 @@ describe('VISIT-01·02 현장 인증', () => {
         request(app)
           .post(`/api/v1/visit-verifications/${id}/on-site`)
           .set('Authorization', bearer(me.id))
-          .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg` });
+          .send({
+            sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`,
+            captureLat: lat,
+            captureLng: lng,
+          });
 
       // 7분 뒤: 3분 남음 (앱을 다시 열면 VISIT-04로 남은 시간을 다시 받는다)
       await prisma.visit.update({
@@ -333,14 +339,18 @@ describe('VISIT-01·02 현장 인증', () => {
       const ok = await request(app)
         .post(`/api/v1/visit-verifications/${id}/on-site`)
         .set('Authorization', bearer(me.id))
-        .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg` });
+        .send({
+          sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`,
+          captureLat: lat,
+          captureLng: lng,
+        });
       expect(ok.body.data.status).toBe('VERIFIED');
     } finally {
       env.ONSITE_MIN_STAY_SEC = before;
     }
   });
 
-  it('100m 밖이면 422 VISIT_TOO_FAR, 사진 위치가 300m 넘게 다르면 422 PHOTO_MISMATCH, 2시간 지나면 409', async () => {
+  it('100m 밖이면 422 VISIT_TOO_FAR, 2시간 지나면 409', async () => {
     const { me, restaurant, lat, lng } = await setup();
     const far = await request(app)
       .post('/api/v1/visit-verifications/location-checks')
@@ -357,17 +367,6 @@ describe('VISIT-01·02 현장 인증', () => {
       .set('Authorization', bearer(me.id))
       .send({ restaurantId: Number(restaurant.id), lat, lng });
     const id = check.body.data.verificationId as number;
-    // 서버가 올라온 사진 파일의 EXIF를 직접 읽는다 (1km 떨어진 곳에서 찍은 사진)
-    vi.mocked(storage.readObjectHead).mockResolvedValue(
-      jpegWithExif({ lat: north(lat, 1000), lng }),
-    );
-    const mismatch = await request(app)
-      .post(`/api/v1/visit-verifications/${id}/on-site`)
-      .set('Authorization', bearer(me.id))
-      .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg` });
-    expect(mismatch.status).toBe(422);
-    expect(mismatch.body.code).toBe('PHOTO_MISMATCH');
-    resetStorageMock(storage);
 
     await prisma.visit.update({
       where: { id: BigInt(id) },
@@ -376,7 +375,11 @@ describe('VISIT-01·02 현장 인증', () => {
     const expired = await request(app)
       .post(`/api/v1/visit-verifications/${id}/on-site`)
       .set('Authorization', bearer(me.id))
-      .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg` });
+      .send({
+        sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`,
+        captureLat: lat,
+        captureLng: lng,
+      });
     expect(expired.status).toBe(409);
     expect(expired.body.code).toBe('LOCATION_CHECK_EXPIRED');
   });
@@ -390,11 +393,17 @@ describe('VISIT-01·02 현장 인증', () => {
     const res = await request(app)
       .post(`/api/v1/visit-verifications/${check.body.data.verificationId}/on-site`)
       .set('Authorization', bearer(me.id))
-      .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`, photoLat: 48.85, photoLng: 2.35 });
+      .send({
+        sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`,
+        captureLat: lat,
+        captureLng: lng,
+        photoLat: 48.85,
+        photoLng: 2.35,
+      });
     expect(res.body.data.status).toBe('VERIFIED');
   });
 
-  it('카메라로 찍으면 찍은 순간 내 위치가 가게 100m 안이어야 한다', async () => {
+  it('카메라로 찍은 순간 내 위치가 없으면(갤러리) 막고, 가게 100m 안이어야 한다', async () => {
     const { me, restaurant, lat, lng } = await setup();
     const check = await request(app)
       .post('/api/v1/visit-verifications/location-checks')
@@ -405,9 +414,12 @@ describe('VISIT-01·02 현장 인증', () => {
       request(app)
         .post(`/api/v1/visit-verifications/${id}/on-site`)
         .set('Authorization', bearer(me.id))
-        .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`, source: 'CAMERA', ...body });
+        .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`, ...body });
 
-    expect((await shoot({})).body.code).toBe('CAPTURE_LOCATION_REQUIRED');
+    // 예전 앱이 갤러리 사진을 올리면 위치가 없다
+    const gallery = await shoot({ source: 'GALLERY' });
+    expect(gallery.status).toBe(400);
+    expect(gallery.body.code).toBe('CAPTURE_LOCATION_REQUIRED');
     const far = await shoot({ captureLat: north(lat, 300), captureLng: lng });
     expect(far.status).toBe(400);
     expect(far.body).toMatchObject({ code: 'PHOTO_TOO_FAR', data: { allowedM: 100 } });
@@ -419,7 +431,7 @@ describe('VISIT-01·02 현장 인증', () => {
     expect(visit.photoTakenAt).not.toBeNull();
   });
 
-  it('사진 좌표·시각·키 검사, 같은 위치 확인 두 번, 오늘 이미 인증한 가게', async () => {
+  it('사진 좌표·키 검사, 같은 위치 확인 두 번, 오늘 이미 인증한 가게', async () => {
     const { me, restaurant, lat, lng } = await setup();
     const other = await createMember();
     const check = async () =>
@@ -433,26 +445,26 @@ describe('VISIT-01·02 현장 인증', () => {
       request(app)
         .post(`/api/v1/visit-verifications/${id}/on-site`)
         .set('Authorization', bearer(me.id))
-        .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`, ...body });
+        .send({
+          sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`,
+          captureLat: lat,
+          captureLng: lng,
+          ...body,
+        });
     const id = await check();
 
     const halfCoord = await onSite(id, { photoLat: lat });
     expect(halfCoord.status).toBe(400);
     expect(halfCoord.body.code).toBe('INVALID_COORDINATE');
-    // 사진 파일 EXIF: 한국 밖에서 찍은 사진, 하루 넘게 지난 사진
-    vi.mocked(storage.readObjectHead).mockResolvedValue(jpegWithExif({ lat: 48.85, lng: 2.35 }));
-    const abroad = await onSite(id, {});
-    expect(abroad.status).toBe(422);
-    expect(abroad.body.code).toBe('PHOTO_MISMATCH');
-    vi.mocked(storage.readObjectHead).mockResolvedValue(
-      jpegWithExif({ takenAt: new Date(Date.now() - 25 * 3600_000) }),
-    );
-    expect((await onSite(id, {})).body.code).toBe('PHOTO_MISMATCH');
-    resetStorageMock(storage);
+    expect((await onSite(id, { captureLng: undefined })).body.code).toBe('INVALID_COORDINATE');
     const othersKey = await request(app)
       .post(`/api/v1/visit-verifications/${id}/on-site`)
       .set('Authorization', bearer(me.id))
-      .send({ sitePhotoKey: `site/${other.id}/${randomUUID()}.jpg` });
+      .send({
+        sitePhotoKey: `site/${other.id}/${randomUUID()}.jpg`,
+        captureLat: lat,
+        captureLng: lng,
+      });
     expect(othersKey.status).toBe(403);
     expect(othersKey.body.code).toBe('IMAGE_KEY_FORBIDDEN');
     expect(await prisma.pointHistory.count({ where: { userId: me.id } })).toBe(0);
@@ -488,7 +500,11 @@ describe('VISIT-01·02 현장 인증', () => {
         request(app)
           .post(`/api/v1/visit-verifications/${id}/on-site`)
           .set('Authorization', bearer(me.id))
-          .send({ sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg` }),
+          .send({
+            sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`,
+            captureLat: lat,
+            captureLng: lng,
+          }),
       ),
     );
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);

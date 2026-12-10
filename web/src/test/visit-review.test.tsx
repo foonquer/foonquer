@@ -645,9 +645,7 @@ describe('방문 인증', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: '위치 확인하고 다음으로' }));
 
-    fireEvent.change(screen.getByLabelText(/탭해서 갤러리에서 사진을 골라주세요/), {
-      target: { files: [photo()] },
-    });
+    fireEvent.change(screen.getByLabelText('음식 사진 찍기'), { target: { files: [photo()] } });
     fireEvent.click(await screen.findByRole('button', { name: '이 사진 사용하기' }));
     fireEvent.click(await screen.findByRole('button', { name: '새맛집 정복하기' }));
 
@@ -658,10 +656,12 @@ describe('방문 인증', () => {
     ).toBeInTheDocument();
     // 정복 준비가 끝나면 이어서 하기에서 지운다
     expect(localStorage.getItem('mk:pending-onsite')).toBeNull();
-    // 갤러리 사진: 위치·시각은 서버가 파일에서 읽는다
+    // 앱 카메라로 찍은 순간 내 위치를 같이 보낸다
     expect(server.calls('POST /visit-verifications/:id/on-site')[0].body).toEqual({
       sitePhotoKey: 'receipt/1/a.jpg',
-      source: 'GALLERY',
+      captureLat: 37.5627,
+      captureLng: 126.8572,
+      captureAccuracyM: 12,
     });
     expect(await screen.findByText(/새맛집까지 이동 중|새맛집 도착!/)).toBeInTheDocument();
   });
@@ -709,7 +709,6 @@ describe('방문 인증', () => {
     ).toBeInTheDocument();
     expect(server.calls('POST /visit-verifications/:id/on-site')[0].body).toEqual({
       sitePhotoKey: 'receipt/1/a.jpg',
-      source: 'CAMERA',
       captureLat: 37.5627,
       captureLng: 126.8572,
       captureAccuracyM: 12,
@@ -751,9 +750,7 @@ describe('방문 인증', () => {
     renderRoute('/visits/new/on-site?restaurantId=7');
     fireEvent.click(await screen.findByRole('button', { name: '위치 권한 허용하기' }));
     fireEvent.click(await screen.findByRole('button', { name: '위치 확인하고 다음으로' }));
-    fireEvent.change(screen.getByLabelText(/탭해서 갤러리에서 사진을 골라주세요/), {
-      target: { files: [photo()] },
-    });
+    fireEvent.change(screen.getByLabelText('음식 사진 찍기'), { target: { files: [photo()] } });
     fireEvent.click(await screen.findByRole('button', { name: '이 사진 사용하기' }));
     fireEvent.click(await screen.findByRole('button', { name: '새맛집 정복하기' }));
 
@@ -813,7 +810,9 @@ describe('방문 인증', () => {
       expect(
         await screen.findByText(/위치 확인 완료 · .*까지 인증할 수 있어요/),
       ).toBeInTheDocument();
-      expect(screen.getByLabelText(/탭해서 갤러리에서 사진을 골라주세요/)).toBeInTheDocument();
+      expect(screen.getByLabelText('음식 사진 찍기')).toBeInTheDocument();
+      // 갤러리에서 고르기는 없다
+      expect(screen.queryByLabelText('음식 사진 고르기')).not.toBeInTheDocument();
       expect(server.calls('POST /visit-verifications/location-checks')).toHaveLength(1);
     });
 
@@ -907,8 +906,7 @@ describe('방문 인증', () => {
       const timer = screen.getByRole('timer', { name: '사진 인증까지 남은 시간' });
       expect(timer).toHaveTextContent('10:00');
       expect(timer).toHaveTextContent('식사 후 10분 뒤에 인증할 수 있어요');
-      expect(screen.getByLabelText('음식 사진 고르기')).toBeDisabled();
-      // 카메라로 바로 찍기도 같이 막고, 열리면 카메라(capture)로 연다
+      // 카메라로 바로 찍기를 막고, 열리면 카메라(capture)로 연다
       expect(screen.getByLabelText('음식 사진 찍기')).toBeDisabled();
       expect(screen.getByLabelText('음식 사진 찍기')).toHaveAttribute('capture', 'environment');
 
@@ -925,9 +923,9 @@ describe('방문 인증', () => {
       );
       expect(server.calls('GET /visit-verifications/:id')).toHaveLength(1);
 
-      // 시간이 지나면 고를 수 있다
+      // 시간이 지나면 찍을 수 있다
       vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 181_000);
-      await waitFor(() => expect(screen.getByLabelText('음식 사진 고르기')).not.toBeDisabled(), {
+      await waitFor(() => expect(screen.getByLabelText('음식 사진 찍기')).not.toBeDisabled(), {
         timeout: 2500,
       });
       expect(screen.queryByRole('timer')).not.toBeInTheDocument();

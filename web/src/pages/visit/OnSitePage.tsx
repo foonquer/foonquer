@@ -44,12 +44,11 @@ type Check = {
   readyAt?: number;
   me: Coords;
 };
-/** source: 카메라로 바로 찍음(찍은 순간 내 위치 capture를 같이 보낸다) / 갤러리에서 고름 */
+/** 앱 카메라로 바로 찍은 사진 + 찍은 순간 내 위치 (갤러리에서 고르기는 없다) */
 type Photo = {
   file: File;
   url: string;
-  source: 'CAMERA' | 'GALLERY';
-  capture?: Coords & { accuracyM: number };
+  capture: Coords & { accuracyM: number };
 };
 
 type Step =
@@ -370,27 +369,25 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const pickPhoto = async (c: Check, files: FileList | null, source: Photo['source']) => {
+  const pickPhoto = async (c: Check, files: FileList | null) => {
     const file = files?.[0];
     if (!file) return;
+    // 찍은 순간 내 위치로 가게에서 찍었는지 본다 (사진 파일의 위치는 폰이 지운다)
     let capture: Photo['capture'];
-    if (source === 'CAMERA') {
-      // 카메라는 찍은 순간 내 위치로 가게에서 찍었는지 본다 (사진 파일의 위치는 폰이 지운다)
-      setBusy(true);
-      try {
-        const me = await getPreciseCoords();
-        capture = { lat: me.lat, lng: me.lng, accuracyM: me.accuracyM };
-      } catch {
-        toast('지금 위치를 확인하지 못했어요. 위치 권한을 켜고 다시 찍어 주세요.');
-        return;
-      } finally {
-        setBusy(false);
-      }
+    setBusy(true);
+    try {
+      const me = await getPreciseCoords();
+      capture = { lat: me.lat, lng: me.lng, accuracyM: me.accuracyM };
+    } catch {
+      toast('지금 위치를 확인하지 못했어요. 위치 권한을 켜고 다시 찍어 주세요.');
+      return;
+    } finally {
+      setBusy(false);
     }
     setStep({
       kind: 'confirm',
       check: c,
-      photo: { file, url: URL.createObjectURL(file), source, capture },
+      photo: { file, url: URL.createObjectURL(file), capture },
     });
   };
 
@@ -409,13 +406,11 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
   const conquer = async (s: Extract<Step, { kind: 'ready' }>) => {
     setBusy(true);
     try {
-      // 갤러리 사진의 촬영 위치·시각은 서버가 파일에서 직접 읽는다
       const result = await completeOnSite(s.check.verificationId, {
         sitePhotoKey: s.key,
-        source: s.photo.source,
-        captureLat: s.photo.capture?.lat,
-        captureLng: s.photo.capture?.lng,
-        captureAccuracyM: s.photo.capture?.accuracyM,
+        captureLat: s.photo.capture.lat,
+        captureLng: s.photo.capture.lng,
+        captureAccuracyM: s.photo.capture.accuracyM,
       });
       pendingOnSite.clear(s.check.verificationId);
       if (result.reward.point > 0)
@@ -591,13 +586,13 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
     case 'photo':
       return (
         <Screen>
-          <AppHeader title={step.unclear ? '사진 다시 선택' : '음식 사진 선택'} />
+          <AppHeader title={step.unclear ? '사진 다시 찍기' : '음식 사진 찍기'} />
           <div className={styles.content}>
             {mission(
               2,
               step.unclear
                 ? '사진을 확인하기 어려워요'
-                : '음식이나 식사 장면을 찍거나 갤러리에서 골라주세요',
+                : '음식이나 식사 장면을 카메라로 찍어주세요',
             )}
             {!step.unclear && (
               <p className={styles.until}>
@@ -605,7 +600,7 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
                 {formatTime(step.check.expiresAt)
                   ? `${formatTime(step.check.expiresAt)}까지 인증할 수 있어요. `
                   : ''}
-                카메라로 찍을 땐 가게에서 찍어 주세요
+                가게 안에서 찍어 주세요
               </p>
             )}
             {step.unclear && (
@@ -613,20 +608,16 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
                 <p className={styles.statusTitle} data-tone="warn">
                   음식이 선명하게 보이지 않아요
                 </p>
-                <p className={styles.statusText}>
-                  음식이나 식사 장면이 잘 보이게 다시 찍거나, 이 가게에서 찍은 사진을 갤러리에서
-                  다시 골라주세요.
-                </p>
+                <p className={styles.statusText}>음식이나 식사 장면이 잘 보이게 다시 찍어주세요.</p>
               </div>
             )}
             <PhotoPicker
               check={step.check}
               busy={busy}
-              onPick={(files, source) => void pickPhoto(step.check, files, source)}
+              onPick={(files) => void pickPhoto(step.check, files)}
             />
             <p className={styles.caption}>
-              카메라는 찍은 자리가 가게 근처인지, 갤러리 사진은 사진에 담긴 위치·촬영 시간을 보고,
-              AI가 이 가게 음식인지 확인해요.
+              찍은 자리가 가게 근처인지 보고, AI가 이 가게 음식인지 확인해요.
             </p>
           </div>
         </Screen>
@@ -641,7 +632,7 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
                 onClick={() => setStep({ kind: 'photo', check: step.check })}
                 disabled={busy}
               >
-                다시 찍기·고르기
+                다시 찍기
               </Button>
               <Button onClick={() => confirmPhoto(step.check, step.photo)} disabled={busy}>
                 {busy ? '사진을 올리는 중…' : '이 사진 사용하기'}
@@ -651,8 +642,8 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
         >
           <AppHeader title="사진 확인" />
           <div className={styles.content}>
-            {mission(2, '고른 사진을 확인해주세요')}
-            <img src={step.photo.url} alt="고른 음식 사진" className={styles.preview} />
+            {mission(2, '찍은 사진을 확인해주세요')}
+            <img src={step.photo.url} alt="찍은 음식 사진" className={styles.preview} />
             <div className={styles.status}>
               <p className={styles.statusTitle}>음식 사진이 잘 보이나요?</p>
               <p className={styles.statusText}>음식 또는 식사 장면이 보여야 해요.</p>
@@ -694,8 +685,8 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
               <li>
                 <span className={styles.stepNo}>2</span>
                 <div>
-                  <p className={styles.stepTitle}>음식 사진 선택</p>
-                  <p className={styles.stepText}>갤러리에서 고른 음식 사진을 확인했어요</p>
+                  <p className={styles.stepTitle}>음식 사진 찍기</p>
+                  <p className={styles.stepText}>가게에서 찍은 음식 사진을 확인했어요</p>
                 </div>
               </li>
             </ol>
@@ -713,8 +704,8 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
 const stayMinutes = (c: Check) => Math.ceil(Math.max(0, (c.readyAt ?? 0) - Date.now()) / 60_000);
 
 /**
- * 음식 사진 고르기. 위치 확인 뒤 대기 시간(기본 10분)이 지나기 전에는 남은 시간 타이머를 보여 주고
- * 고르기를 막는다 (서버도 VISIT-02에서 ONSITE_STAY_TOO_SHORT로 막는다)
+ * 음식 사진 찍기 (앱 카메라만). 위치 확인 뒤 대기 시간(기본 10분)이 지나기 전에는 남은 시간 타이머를 보여 주고
+ * 찍기를 막는다 (서버도 VISIT-02에서 ONSITE_STAY_TOO_SHORT로 막는다)
  */
 function PhotoPicker({
   check,
@@ -724,7 +715,7 @@ function PhotoPicker({
   check: Check;
   /** 카메라로 찍은 뒤 지금 위치를 재는 중 */
   busy: boolean;
-  onPick: (files: FileList | null, source: Photo['source']) => void;
+  onPick: (files: FileList | null) => void;
 }) {
   const left = useCountdown(check.readyAt ?? 0);
   const waiting = left > 0;
@@ -741,7 +732,13 @@ function PhotoPicker({
       {/* 카메라로 바로 찍기 (폰에서 capture로 카메라가 열린다) */}
       <label className={styles.camera} data-disabled={waiting}>
         <span aria-hidden="true">📷</span>
-        <span>{busy ? '지금 위치 확인 중…' : '카메라로 바로 찍기'}</span>
+        <span>
+          {busy
+            ? '지금 위치 확인 중…'
+            : waiting
+              ? '남은 시간이 지나면 찍을 수 있어요'
+              : '카메라로 바로 찍기'}
+        </span>
         <input
           type="file"
           accept={IMAGE_ACCEPT}
@@ -749,23 +746,7 @@ function PhotoPicker({
           hidden
           disabled={waiting || busy}
           aria-label="음식 사진 찍기"
-          onChange={(e) => onPick(e.target.files, 'CAMERA')}
-        />
-      </label>
-      <label className={styles.picker} data-disabled={waiting}>
-        <span aria-hidden="true">＋</span>
-        <span>
-          {waiting
-            ? '남은 시간이 지나면 사진을 찍거나 고를 수 있어요'
-            : '탭해서 갤러리에서 사진을 골라주세요'}
-        </span>
-        <input
-          type="file"
-          accept={IMAGE_ACCEPT}
-          hidden
-          disabled={waiting}
-          aria-label="음식 사진 고르기"
-          onChange={(e) => onPick(e.target.files, 'GALLERY')}
+          onChange={(e) => onPick(e.target.files)}
         />
       </label>
     </>

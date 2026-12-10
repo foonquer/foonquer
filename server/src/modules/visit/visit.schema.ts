@@ -23,14 +23,12 @@ export const locationCheckBody = z.object({
 });
 export type LocationCheckBody = z.infer<typeof locationCheckBody>;
 
-/** VISIT-02 — 갤러리 사진의 EXIF는 프론트가 읽어서 보낸다 (브라우저가 지우면 없음) */
-// 사진 위치는 한국 밖일 수도 있어서 범위만 보고(가게와 멀면 서비스에서 PHOTO_MISMATCH), 위도·경도는 함께 보낸다
+/** VISIT-02 — 앱 카메라로 바로 찍은 사진 + 찍은 순간 내 위치(capture*, 없으면 CAPTURE_LOCATION_REQUIRED) */
+// 위치는 범위만 보고(가게와 멀면 서비스에서 PHOTO_TOO_FAR), 위도·경도는 함께 보낸다
 const COORD_ERROR = { error: 'INVALID_COORDINATE' } as const;
 export const onSiteBody = z
   .object({
     sitePhotoKey: z.string().min(1).max(255),
-    /** CAMERA 앱에서 바로 찍음 (찍은 순간의 내 위치 capture*가 가게 100m 안이어야) / GALLERY 갤러리에서 고름 (기본) */
-    source: z.enum(['CAMERA', 'GALLERY']).default('GALLERY'),
     captureLat: z.number(COORD_ERROR).min(-90, COORD_ERROR).max(90, COORD_ERROR).optional(),
     captureLng: z.number(COORD_ERROR).min(-180, COORD_ERROR).max(180, COORD_ERROR).optional(),
     captureAccuracyM: z.number().nonnegative().max(100_000).optional(),
