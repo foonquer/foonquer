@@ -71,6 +71,8 @@ function ProfileForm({ me }: { me: MyProfile }) {
   const [gender, setGender] = useState<Gender | null>(me.gender);
   const [ageGroup, setAgeGroup] = useState<AgeGroup | null>(me.ageGroup);
   const [bio, setBio] = useState(me.bio ?? '');
+  const [linkUrl, setLinkUrl] = useState(me.link?.url ?? '');
+  const [linkName, setLinkName] = useState(me.link?.name ?? '');
   const [check, setCheck] = useState<Check | null>(null);
   const [saving, setSaving] = useState(false);
   const [photo, setPhoto] = useState(me.profileImageUrl);
@@ -120,14 +122,30 @@ function ProfileForm({ me }: { me: MyProfile }) {
   }, [value, nicknameChanged]);
 
   const current = nicknameChanged && check?.nickname === value ? check : null;
+  // 프로필 링크: 둘 다 비우면 지우고, 하나만 있거나 주소가 http(s)가 아니면 저장하지 않는다
+  const url = linkUrl.trim();
+  const name = linkName.trim();
+  const link = url || name ? { url, name } : null;
+  const linkError =
+    link === null
+      ? null
+      : !/^https?:\/\/\S+$/i.test(url)
+        ? 'https://로 시작하는 주소를 적어 주세요'
+        : !name
+          ? '링크에 보여 줄 이름을 적어 주세요'
+          : null;
+  const linkChanged =
+    (link?.url ?? '') !== (me.link?.url ?? '') || (link?.name ?? '') !== (me.link?.name ?? '');
   const changes = {
     ...(nicknameChanged ? { nickname: value } : {}),
     ...(gender && gender !== me.gender ? { gender } : {}),
     ...(ageGroup && ageGroup !== me.ageGroup ? { ageGroup } : {}),
     ...(bio.trim() !== (me.bio ?? '') ? { bio: bio.trim() || null } : {}),
+    ...(linkChanged ? { link } : {}),
   };
   const dirty = Object.keys(changes).length > 0;
-  const canSave = dirty && (!nicknameChanged || current?.status === 'ok') && !saving;
+  const canSave =
+    dirty && (!nicknameChanged || current?.status === 'ok') && linkError === null && !saving;
 
   const save = async () => {
     if (!canSave) return;
@@ -256,6 +274,26 @@ function ProfileForm({ me }: { me: MyProfile }) {
             SNS 아이디나 블로그 주소도 적을 수 있어요 · https://로 시작하는 주소는 누르면 열려요
           </p>
         </div>
+
+        <TextField
+          label="링크 주소"
+          value={linkUrl}
+          onChange={setLinkUrl}
+          maxLength={255}
+          inputMode="url"
+          placeholder="https://blog.naver.com/…"
+          status={linkError && url ? 'error' : undefined}
+          message={linkError && url ? linkError : undefined}
+        />
+        <TextField
+          label="링크 이름"
+          value={linkName}
+          onChange={(v) => setLinkName([...v].slice(0, 20).join(''))}
+          placeholder="예: 내 블로그"
+          status={linkError && !url ? 'error' : undefined}
+          message={linkError && !url ? linkError : undefined}
+          hint="프로필에는 이 이름만 보이고, 누르면 링크 주소로 가요"
+        />
 
         <ChoiceGroup
           label="성별"

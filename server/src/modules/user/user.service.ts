@@ -187,6 +187,7 @@ export async function getMyProfile(userId: bigint, now = new Date()) {
     gender: member.gender,
     ageGroup: member.ageGroup,
     bio: member.bio,
+    link: profileLinkOf(member),
     status: member.status,
     /** 운영자(role = A)면 웹에서 운영 관리(신고·문의 처리) 메뉴를 보여 준다 */
     isAdmin: member.role === 'A',
@@ -201,7 +202,8 @@ export async function updateMyProfile(userId: bigint, body: ProfileUpdateBody, n
     body.nickname === undefined &&
     body.gender === undefined &&
     body.ageGroup === undefined &&
-    body.bio === undefined
+    body.bio === undefined &&
+    body.link === undefined
   ) {
     throw new AppError(UserError.NO_FIELDS_TO_UPDATE);
   }
@@ -211,6 +213,10 @@ export async function updateMyProfile(userId: bigint, body: ProfileUpdateBody, n
   if (body.gender !== undefined) data.gender = body.gender;
   if (body.ageGroup !== undefined) data.ageGroup = body.ageGroup;
   if (body.bio !== undefined) data.bio = body.bio || null;
+  if (body.link !== undefined) {
+    data.linkUrl = body.link?.url ?? null;
+    data.linkName = body.link?.name ?? null;
+  }
 
   // 지금과 똑같은 닉네임은 변경으로 세지 않는다.
   if (body.nickname !== undefined && body.nickname !== member.nickname) {
@@ -251,5 +257,11 @@ export async function updateMyProfile(userId: bigint, body: ProfileUpdateBody, n
     gender: updated.gender,
     ageGroup: updated.ageGroup,
     bio: updated.bio,
+    link: profileLinkOf(updated),
   };
+}
+
+/** 프로필 링크 (주소와 이름이 둘 다 있을 때만) */
+export function profileLinkOf(m: { linkUrl: string | null; linkName: string | null }) {
+  return m.linkUrl && m.linkName ? { url: m.linkUrl, name: m.linkName } : null;
 }

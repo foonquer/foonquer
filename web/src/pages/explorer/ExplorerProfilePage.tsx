@@ -12,6 +12,7 @@ import { getMemberReviews } from '../../api/reviews';
 import { AchievementIcon } from '../../components/AchievementIcon';
 import { AppHeader } from '../../components/AppHeader';
 import { LinkifiedText } from '../../components/LinkifiedText';
+import { ProfileLinkView } from '../../components/ProfileLinkView';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Button, ButtonLink } from '../../components/Button';
 import { MukkaebiFigure } from '../../components/MukkaebiFigure';
@@ -160,6 +161,7 @@ function Profile({ p, onBlocked }: { p: MemberProfile; onBlocked: (blocked: bool
               <LinkifiedText text={p.bio} />
             </p>
           )}
+          {p.link && <ProfileLinkView link={p.link} />}
           <div className={styles.level}>
             <span className={styles.levelBadge}>LV.{m.level}</span>
             <span className={styles.levelText}>

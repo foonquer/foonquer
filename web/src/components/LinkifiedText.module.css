@@ -4,3 +4,21 @@
   text-underline-offset: 2px;
   overflow-wrap: anywhere;
 }
+
+/* 프로필 링크 (소개글 아래 이름만) */
+.profileLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mk-green-50);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--mk-forest);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
