@@ -22,6 +22,7 @@ import { AppHeader } from '../../components/AppHeader';
 import { BottomSheet } from '../../components/BottomSheet';
 import { Button } from '../../components/Button';
 import { ChoiceGroup } from '../../components/ChoiceGroup';
+import { getHomeSummary } from '../../api/home';
 import { MukkaebiAvatar } from '../../components/Mukkaebi';
 import { Screen } from '../../components/Screen';
 import { EmptyState, Loading } from '../../components/StateViews';
@@ -30,6 +31,8 @@ import { useToast } from '../../components/Toast';
 import { ApiError, errorMessage } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import { useAsync } from '../../lib/useAsync';
+import { useMyLook } from '../../lib/myLook';
+import { wearingOf } from '../../lib/wearing';
 import styles from './ProfileEditPage.module.css';
 
 const GENDERS = (['F', 'M', 'N'] as const).map((value) => ({ value, label: GENDER_LABEL[value] }));
@@ -68,6 +71,9 @@ type Check = { nickname: string; status: FieldStatus; message: string };
 
 function ProfileForm({ me }: { me: MyProfile }) {
   const navigate = useNavigate();
+  // 사진이 없을 때 보여 줄 내 먹깨비 (내 정보·내 프로필과 같은 꾸민 모습, HOME-01)
+  const homeSummary = useAsync(getHomeSummary, []);
+  const look = useMyLook(homeSummary.data?.mukkaebi);
   const toast = useToast();
   const [nickname, setNickname] = useState(me.nickname ?? '');
   const [gender, setGender] = useState<Gender | null>(me.gender);
@@ -217,7 +223,12 @@ function ProfileForm({ me }: { me: MyProfile }) {
           {photo ? (
             <img src={photo} alt="내 프로필 사진" className={styles.photo} />
           ) : (
-            <MukkaebiAvatar size={88} />
+            <MukkaebiAvatar
+              size={88}
+              stage={look?.stage}
+              wearing={look ? wearingOf(look) : undefined}
+              pending={!look && !homeSummary.error}
+            />
           )}
           <button
             type="button"
