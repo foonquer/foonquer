@@ -367,6 +367,10 @@ describe('맛집 리스트', () => {
     const { router } = renderRoute('/list');
 
     expect(await screen.findByText('모아둔 2곳 · 아직 안 가본 맛집 1곳')).toBeInTheDocument();
+    // 지도 범례는 별표가 아니라 지도 핀과 같은 음식점 마크
+    const legend = screen.getByText('가고 싶은 곳').closest('p')!;
+    expect(legend.querySelectorAll('img')).toHaveLength(2);
+    expect(legend).not.toHaveTextContent(/[☆★]/);
     expect(
       screen.getByRole('link', { name: /새맛집.*수제비도 맛있대요.*12일 전 저장/ }),
     ).toBeInTheDocument();
