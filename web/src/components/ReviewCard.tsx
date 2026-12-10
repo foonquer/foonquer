@@ -69,13 +69,19 @@ export function ReviewCard({ review: r, showRestaurant, onChange }: Props) {
             <MukkaebiAvatar size={36} />
           )}
           <div className={styles.author}>
-            {r.author.userId !== null ? (
-              <Link to={`/users/${r.author.userId}`} className={styles.nickname}>
-                {r.author.nickname ?? '탐방러'}
-              </Link>
-            ) : (
-              <p className={styles.nickname}>{r.author.nickname ?? '탐방러'}</p>
-            )}
+            <div className={styles.nameRow}>
+              {r.author.userId !== null ? (
+                <Link to={`/users/${r.author.userId}`} className={styles.nickname}>
+                  {r.author.nickname ?? '탐방러'}
+                </Link>
+              ) : (
+                <p className={styles.nickname}>{r.author.nickname ?? '탐방러'}</p>
+              )}
+              {/* 이 가게 기준 로컬(내 동네 구)인지 외부 방문인지 — 프로필 옆에 */}
+              <span className={styles.localBadge} data-local={r.author.isLocal}>
+                {r.author.isLocal ? '로컬' : '외부 방문'}
+              </span>
+            </div>
             <p className={styles.authorMeta}>
               {r.author.title}
               <TrustBadge level={r.author.trustLevel} temp={r.author.trustTemp} />
@@ -99,7 +105,8 @@ export function ReviewCard({ review: r, showRestaurant, onChange }: Props) {
         <span>
           {r.overallScore >= REVISIT_INTENT_MIN_SCORE ? '재방문 의사 있음' : '재방문 의사 없음'}
         </span>
-        <span>{r.author.isLocal ? '로컬' : '외부 방문'}</span>
+        {/* 내 리뷰 모아 보기(가게가 머리)에서는 프로필이 없어서 여기에 */}
+        {showRestaurant && <span>{r.author.isLocal ? '로컬' : '외부 방문'}</span>}
       </p>
 
       {r.aspects.length > 0 && (

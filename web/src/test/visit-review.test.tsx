@@ -1214,10 +1214,14 @@ describe('리뷰', () => {
             detailScores: { cleanliness: 4, portion: 5, service: 5, price: 4 },
             content: '정식이 든든해요.',
           }),
+          review({
+            reviewId: 51,
+            author: { ...review().author, userId: 3, nickname: '여행탐험가', isLocal: false },
+          }),
         ],
         page: 1,
         size: 10,
-        totalCount: 1,
+        totalCount: 2,
         hasNext: false,
       }),
       'PUT /reviews/:id/reaction': ok({ reviewId: 50, myReaction: 'HELPFUL', helpfulCount: 13 }),
@@ -1228,6 +1232,13 @@ describe('리뷰', () => {
     const card = await screen.findByRole('article', { name: '동네탐험가의 리뷰' });
     expect(card).toHaveTextContent('청결 4 · 양 5 · 서비스 5 · 가격 4');
     expect(card).toHaveTextContent('재방문 의사 있음');
+    // 로컬인지 외부 방문인지는 닉네임(프로필) 옆에
+    const nameRow = within(card).getByRole('link', { name: '동네탐험가' }).parentElement!;
+    expect(nameRow).toHaveTextContent('동네탐험가로컬');
+    const visitor = screen.getByRole('article', { name: '여행탐험가의 리뷰' });
+    expect(
+      within(visitor).getByRole('link', { name: '여행탐험가' }).parentElement,
+    ).toHaveTextContent('여행탐험가외부 방문');
     fireEvent.click(within(card).getByRole('button', { name: '도움돼요 12' }));
     expect(await within(card).findByRole('button', { name: '도움돼요 13' })).toHaveAttribute(
       'aria-pressed',
