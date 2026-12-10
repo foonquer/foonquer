@@ -83,7 +83,8 @@ const regionApi = {
 };
 
 beforeEach(() => {
-  resetViewRegionForTest();
+  // 홈 지도는 동네를 고른 상태(내 동네 중심)로 시작한다. 내 위치로 시작하는 것은 따로 본다
+  resetViewRegionForTest(null, false);
   setMyCoordsForTest(null);
 });
 
@@ -575,6 +576,58 @@ describe('홈 지도 (MAP-01·02)', () => {
           6,
         );
       });
+    });
+
+    /** 지도가 마지막으로 물어본 영역의 가운데 */
+    const lastCenter = (server: ReturnType<typeof mockApi>) => {
+      const q = server.calls('GET /map/restaurants').at(-1)!.query;
+      return {
+        lat: (Number(q.get('swLat')) + Number(q.get('neLat'))) / 2,
+        lng: (Number(q.get('swLng')) + Number(q.get('neLng'))) / 2,
+      };
+    };
+
+    it('동네를 고르지 않았으면(처음) 내 위치를 가운데로, 내 먹깨비와 함께 시작한다', async () => {
+      resetViewRegionForTest(null, true);
+      fakeLocation('prompt', (ok) => ok({ coords: ME }));
+      const server = mockApi(homeApi);
+      renderRoute('/');
+
+      expect(
+        await screen.findByRole('button', { name: '지역 바꾸기 (지금: 내 위치)' }),
+      ).toBeInTheDocument();
+      expect(await screen.findByText('내 먹깨비')).toBeInTheDocument();
+      await waitFor(() => expect(lastCenter(server).lat).toBeCloseTo(ME.latitude, 6));
+      expect(lastCenter(server).lng).toBeCloseTo(ME.longitude, 6);
+    });
+
+    it('내 위치로 시작하는데 위치를 못 받으면 알림 없이 내 동네 중심으로 보여 준다', async () => {
+      resetViewRegionForTest(null, true);
+      fakeLocation('prompt', (_ok, fail) => fail({ code: 1, PERMISSION_DENIED: 1 }));
+      const server = mockApi(homeApi);
+      renderRoute('/');
+
+      await waitFor(() => expect(server.calls('GET /map/restaurants').length).toBeGreaterThan(0));
+      expect(lastCenter(server).lat).toBeCloseTo(GAYANG.centerLat, 6);
+      expect(screen.queryByText(/위치 권한이 꺼져 있어요/)).not.toBeInTheDocument();
+    });
+
+    it('지역 선택 시트에서 "선택 안 함"을 누르면 내 위치로 돌아간다', async () => {
+      fakeLocation('granted', (ok) => ok({ coords: ME }));
+      const server = mockApi(homeApi);
+      renderRoute('/');
+      await screen.findByText('내 먹깨비');
+      // 동네를 고른 상태라 지도는 가양동 중심
+      await waitFor(() => expect(lastCenter(server).lat).toBeCloseTo(GAYANG.centerLat, 6));
+
+      fireEvent.click(await screen.findByRole('button', { name: /지역 바꾸기/ }));
+      const sheet = screen.getByRole('dialog', { name: '지역 선택' });
+      fireEvent.click(within(sheet).getByRole('button', { name: '선택 안 함 · 내 위치로 보기' }));
+
+      expect(
+        await screen.findByRole('button', { name: '지역 바꾸기 (지금: 내 위치)' }),
+      ).toBeInTheDocument();
+      await waitFor(() => expect(lastCenter(server).lat).toBeCloseTo(ME.latitude, 6));
     });
 
     it('권한을 막았다가 허용하고 다시 누르면 위치를 새로 받는다', async () => {

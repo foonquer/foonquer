@@ -25,7 +25,7 @@ import { useToast } from '../../components/Toast';
 import { ApiError, errorMessage } from '../../lib/api';
 import { metersBetween } from '../../lib/geo';
 import type { Coords } from '../../lib/geolocation';
-import { SEOUL_CENTER, useViewRegion } from '../../lib/region';
+import { clearHomeRegion, SEOUL_CENTER, useHomeFollowMe, useViewRegion } from '../../lib/region';
 import { useAsync } from '../../lib/useAsync';
 import { useMyCoords } from '../../lib/useMyCoords';
 import { useMyLook } from '../../lib/myLook';
@@ -62,6 +62,9 @@ function tapRadius(bounds: Bounds | undefined) {
 }
 
 /** 홈: 프로필 줄(HOME-01) + 음식점 검색 + 지도(MAP-01) + 가게 미리보기(MAP-02). 지도의 빈 곳을 누르면 그 자리 가게를 찾는다 */
+/** 홈 지도가 보는 것: 내 위치('me') 또는 고른 동네 id */
+type View = 'me' | number | undefined;
+
 export function HomePage() {
   const toast = useToast();
   const me = useAsync(getMe, []);
@@ -88,6 +91,10 @@ export function HomePage() {
   }, [reloadSummary, reloadQuests]);
   const title = summary.data ? (summary.data.title ?? summary.data.rank.main?.tierTitle) : null;
   const { region, error: regionError, retry } = useViewRegion();
+  /** 동네를 고르지 않았으면(처음 상태) 내 위치(내 먹깨비)를 가운데로 시작한다 */
+  const followMe = useHomeFollowMe();
+  /** 지금 지도가 무엇을 보고 있는지 — 이게 바뀌면 내 위치 버튼으로 옮긴 곳은 잊는다 */
+  const view = followMe ? 'me' : region?.regionId;
   const { coords } = useMyCoords();
   const [pins, setPins] = useState<MapRestaurant[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -105,27 +112,26 @@ export function HomePage() {
 
   // 내 위치 먹깨비: 권한을 이미 허용했으면 바로, 아니면 내 위치 버튼을 누르면 위치를 계속 받는다
   const [watching, setWatching] = useState(false);
-  /** 내 위치 버튼을 누르고 첫 위치를 기다리는 중이면 그때 보던 동네 */
-  const wantFocus = useRef<{ regionId?: number } | null>(null);
-  /** 내 위치 버튼으로 옮긴 곳. 그 뒤 동네를 바꾸면 동네 중심으로 돌아간다 */
-  const [focus, setFocus] = useState<{ coords: Coords; regionId?: number; key: number } | null>(
-    null,
-  );
-  const focusOn = useCallback((coords: Coords, regionId?: number) => {
-    setFocus((f) => ({ coords, regionId, key: (f?.key ?? 0) + 1 }));
+  /** 내 위치로 옮기려고 첫 위치를 기다리는 중이면 그때 보던 것. quiet면 실패해도 알리지 않는다 */
+  const wantFocus = useRef<{ view: View; quiet?: boolean } | null>(null);
+  /** 내 위치로 옮긴 곳. 그 뒤 동네를 바꾸면 동네 중심으로 돌아간다 */
+  const [focus, setFocus] = useState<{ coords: Coords; view: View; key: number } | null>(null);
+  const focusOn = useCallback((coords: Coords, view: View) => {
+    setFocus((f) => ({ coords, view, key: (f?.key ?? 0) + 1 }));
   }, []);
   const live = useWatchedCoords(watching, {
     onFix: (c) => {
       if (!wantFocus.current) return;
-      focusOn(c, wantFocus.current.regionId);
+      focusOn(c, wantFocus.current.view);
       wantFocus.current = null;
     },
     onError: (error) => {
       // 권한을 막으면 브라우저가 감시를 멈추므로 꺼 둔다 → 허용한 뒤 버튼을 다시 누르면 새로 시작
       if (error === 'DENIED') setWatching(false);
       // 버튼을 눌렀을 때만 알린다 (자동으로 켠 경우는 조용히)
-      if (!wantFocus.current) return;
+      const quiet = !wantFocus.current || wantFocus.current.quiet;
       wantFocus.current = null;
+      if (quiet) return;
       toast(
         error === 'DENIED'
           ? '위치 권한이 꺼져 있어요. 주소창 왼쪽 자물쇠에서 위치를 허용해 주세요'
@@ -140,16 +146,30 @@ export function HomePage() {
       alive = false;
     };
   }, []);
+  // 동네를 고르지 않았으면 내 위치를 가운데로 시작한다. 위치를 못 받으면 내 동네 중심 그대로
+  const liveRef = useRef<Coords | null>(null);
+  useEffect(() => {
+    liveRef.current = live;
+  }, [live]);
+  useEffect(() => {
+    if (!followMe || !('geolocation' in navigator)) return;
+    if (liveRef.current) {
+      focusOn(liveRef.current, 'me');
+      return;
+    }
+    wantFocus.current = { view: 'me', quiet: true };
+    setWatching(true);
+  }, [followMe, focusOn]);
   const locate = () => {
     if (!('geolocation' in navigator)) {
       toast('이 브라우저에서는 위치를 쓸 수 없어요');
       return;
     }
     if (live) {
-      focusOn(live, region?.regionId);
+      focusOn(live, view);
       return;
     }
-    wantFocus.current = { regionId: region?.regionId };
+    wantFocus.current = { view };
     setWatching(true);
   };
 
@@ -255,7 +275,7 @@ export function HomePage() {
   }, []);
   const regionCenter =
     region?.lat && region.lng ? { lat: region.lat, lng: region.lng } : SEOUL_CENTER;
-  const focused = focus && focus.regionId === region?.regionId ? focus : null;
+  const focused = focus && focus.view === view ? focus : null;
   const center = focused?.coords ?? regionCenter;
   const myMukkaebi = useMyLook(summary.data?.mukkaebi);
 
@@ -319,7 +339,12 @@ export function HomePage() {
         )}
 
         <div className={styles.overlayTop}>
-          <RegionChip region={region} variant="map" onClick={openRegion} />
+          <RegionChip
+            region={followMe ? null : region}
+            emptyLabel={followMe ? '내 위치' : undefined}
+            variant="map"
+            onClick={openRegion}
+          />
           <p className={styles.legend}>
             <span className={styles.legendConquered}>● 정복 완료</span>
             <span className={styles.legendUnconquered}>● 미정복</span>
@@ -369,7 +394,11 @@ export function HomePage() {
         onClose={closeNearby}
       />
       <PreviewSheet restaurantId={selectedId} coords={live ?? coords} onClose={closePreview} />
-      <RegionSelectSheet open={regionOpen} onClose={() => setRegionOpen(false)} />
+      <RegionSelectSheet
+        open={regionOpen}
+        onClose={() => setRegionOpen(false)}
+        onNone={clearHomeRegion}
+      />
       {quests.data && (
         <QuestSheet data={quests.data} open={questOpen} onClose={() => setQuestOpen(false)} />
       )}

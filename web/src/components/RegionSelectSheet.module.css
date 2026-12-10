@@ -17,3 +17,12 @@
 .done {
   margin-top: 16px;
 }
+
+/* 홈 지도: 동네를 고르지 않고 내 위치로 */
+.none {
+  margin-top: 16px;
+}
+
+.none + .done {
+  margin-top: 8px;
+}
