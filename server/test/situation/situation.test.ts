@@ -285,8 +285,8 @@ describe('POST /recommendations/situation', () => {
     await shop(Array(5).fill('맛있어요'), { name: '마라 천국' });
     // 주말에 문을 닫음 → 제외
     await shop(Array(5).fill('부모님이랑 왔어요'), { name: '평일 식당', businessHours: weekdays });
-    // 인증 리뷰 4개 → 후보 아님
-    await shop(Array(4).fill('부모님과 조용히'), { name: '리뷰 적은 집' });
+    // 인증 리뷰가 없음 → 후보 아님
+    await shop([], { name: '리뷰 없는 집' });
 
     // 웹은 내 위치를 JSON 숫자로 같이 보낸다
     const res = await request(app)

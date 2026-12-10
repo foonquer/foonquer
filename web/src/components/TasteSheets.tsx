@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useNavigate } from 'react-router';
-import type { MyOverall } from '../api/restaurants';
+import type { MyOverall, StoreOverall } from '../api/restaurants';
 import { formatScore } from '../lib/format';
 import { TASTE_CRITERIA, TASTE_CRITERIA_NOTE, TASTE_ITEMS, tasteCriterion } from '../lib/taste';
 import { BottomSheet } from './BottomSheet';
@@ -34,6 +34,52 @@ export function TasteCriteriaSheet({ open, onClose, score, caption }: CriteriaPr
           </li>
         ))}
       </ul>
+      <Button onClick={onClose}>확인했어요</Button>
+    </BottomSheet>
+  );
+}
+
+/** 가게 종합 평점 시트: 항목별 이 가게 평균 (맛·청결·양·서비스·가격) */
+export function StoreOverallSheet({
+  open,
+  onClose,
+  storeOverall,
+}: {
+  open: boolean;
+  onClose: () => void;
+  storeOverall: StoreOverall;
+}) {
+  const titleId = useId();
+  const labelOf = (key: string) => TASTE_ITEMS.find((t) => t.key === key)?.label ?? key;
+  return (
+    <BottomSheet open={open} onClose={onClose} label="가게 종합 평점">
+      <h2 className={styles.title} id={titleId}>
+        종합 평점{' '}
+        {storeOverall.score !== null && (
+          <span className={styles.big}>
+            <StarIcon /> {formatScore(storeOverall.score)}
+          </span>
+        )}
+      </h2>
+      <p className={styles.note}>
+        맛·청결·양·서비스·가격 평균을 똑같이 더해 나눈 값이에요. 평가가 없는 항목은 빼요.
+      </p>
+      <table className={styles.table} aria-labelledby={titleId}>
+        <thead>
+          <tr>
+            <th scope="col">항목</th>
+            <th scope="col">이 가게 평균</th>
+          </tr>
+        </thead>
+        <tbody>
+          {storeOverall.items.map((i) => (
+            <tr key={i.key}>
+              <th scope="row">{labelOf(i.key)}</th>
+              <td>{formatScore(i.average) ?? '평가 없음'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <Button onClick={onClose}>확인했어요</Button>
     </BottomSheet>
   );

@@ -80,7 +80,7 @@ function Preview({ p }: { p: RestaurantPreview }) {
                 평가 {p.rating.reviewCount}
               </>
             ) : (
-              noRatingText(p.rating.reviewCount)
+              noRatingText()
             )}
           </p>
           <p className={styles.meta}>

@@ -283,6 +283,17 @@ describe('REST-01 GET /restaurants/{restaurantId}', () => {
       businessHours: { ...HOURS, sun: [] },
       businessStatus: { isOpen: false, todayOpenTime: null, todayCloseTime: null },
       rating: { score: 4.2, reviewCount: 5 },
+      // 가게 종합 평점: (4.2 + 4.3 + 4.0 + 4.7 + 3.7) ÷ 5 = 4.18
+      storeOverall: {
+        score: 4.2,
+        items: [
+          { key: 'taste', average: 4.2 },
+          { key: 'cleanliness', average: 4.3 },
+          { key: 'portion', average: 4 },
+          { key: 'service', average: 4.7 },
+          { key: 'price', average: 3.7 },
+        ],
+      },
       // 서비스만 아주 중요: (4.2 + 4.3 + 4.0 + 4.7×3 + 3.7) ÷ 7 = 4.33
       myOverall: {
         score: 4.3,
@@ -395,15 +406,36 @@ describe('REST-01 GET /restaurants/{restaurantId}', () => {
     expect(res.body.data.hasMapae).toBe(true);
   });
 
-  it('인증 리뷰가 5개 미만이면 계산해 둔 별점이 있어도 숨긴다 (내 종합도 null)', async () => {
+  it('인증 리뷰가 1개라도 있으면 별점과 가게 종합 평점(5항목 단순 평균)을 바로 준다', async () => {
     const me = await createMember();
     const r = await createRestaurant();
     await prisma.restaurantStat.create({
-      data: { restaurantId: r.id, reviewCount: 4, displayScore: 4.6 },
+      data: {
+        restaurantId: r.id,
+        reviewCount: 1,
+        displayScore: 3.5,
+        cleanlinessSum: 3,
+        portionSum: 2,
+        serviceSum: 3,
+        priceSum: 2,
+        detailReviewCount: 1,
+      },
     });
     const res = await detail(me.id, r.id);
-    expect(res.body.data.rating).toEqual({ score: null, reviewCount: 4 });
-    expect(res.body.data.myOverall.score).toBeNull();
+    expect(res.body.data.rating).toEqual({ score: 3.5, reviewCount: 1 });
+    // (3.5 + 3 + 2 + 3 + 2) ÷ 5 = 2.7 — 누구에게나 같다
+    expect(res.body.data.storeOverall.score).toBe(2.7);
+    expect(res.body.data.myOverall.score).not.toBeNull();
+  });
+
+  it('세부 별점이 없으면 가게 종합 평점은 맛 별점만으로', async () => {
+    const me = await createMember();
+    const r = await createRestaurant();
+    await prisma.restaurantStat.create({
+      data: { restaurantId: r.id, reviewCount: 2, displayScore: 4.1 },
+    });
+    const res = await detail(me.id, r.id);
+    expect(res.body.data.storeOverall.score).toBe(4.1);
   });
 
   it('리뷰는 있지만 신뢰도 가중 별점을 아직 계산하지 않았으면 score null', async () => {
@@ -423,6 +455,7 @@ describe('REST-01 GET /restaurants/{restaurantId}', () => {
       businessHours: null,
       businessStatus: null,
       rating: { score: null, reviewCount: 0 },
+      storeOverall: { score: null },
       myOverall: { score: null },
       stats: {
         cleanliness: null,

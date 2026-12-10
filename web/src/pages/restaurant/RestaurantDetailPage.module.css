@@ -66,7 +66,7 @@
   color: var(--mk-subtle);
 }
 
-/* 리뷰 5개 전: 별점이 모이는 중 */
+/* 아직 별점이 없는 가게 */
 .collecting {
   display: flex;
   flex-direction: column;
@@ -81,29 +81,6 @@
   font-size: 15px;
   font-weight: 700;
   color: var(--mk-forest);
-}
-
-.collectingBar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--mk-forest);
-}
-
-.collectingBar > span {
-  flex: 1;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-  background: var(--mk-white);
-}
-
-.collectingBar > span > span {
-  display: block;
-  height: 100%;
-  border-radius: 4px;
-  background: var(--mk-green);
 }
 
 .collectingText {

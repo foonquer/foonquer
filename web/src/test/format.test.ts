@@ -22,11 +22,9 @@ describe('알림 시각 (formatAgo · agoGroup)', () => {
 });
 
 describe('별점이 없을 때 문구 (noRatingText)', () => {
-  it('리뷰 0개면 아직 없음, 1~4개면 5개부터 보인다고 알려 준다', () => {
-    expect(noRatingText(0)).toBe('아직 별점이 없어요');
-    expect(noRatingText(3)).toBe('리뷰 5개부터 별점이 보여요 (지금 3개)');
-    expect(noRatingText(0, true)).toBe('아직 별점 없음');
-    expect(noRatingText(4, true)).toBe('별점은 리뷰 5개부터');
+  it('리뷰 1개부터 바로 보여서, 없을 때는 아직 없다고만 한다', () => {
+    expect(noRatingText()).toBe('아직 별점이 없어요');
+    expect(noRatingText(true)).toBe('아직 별점 없음');
   });
 });
 

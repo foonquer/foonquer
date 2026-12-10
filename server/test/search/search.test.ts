@@ -451,19 +451,22 @@ describe('RECO-01 GET /recommendations', () => {
     expect(names(res)).toEqual(['C', 'B', 'A']);
   });
 
-  it('RATING: 인증 평가 5개 이상, 신뢰도 가중 별점 R(display_score) → 리뷰 수 → id 순', async () => {
+  it('RATING: 인증 평가 1개 이상, 신뢰도 가중 별점 R(display_score) → 리뷰 수 → id 순', async () => {
     const me = await memberInGayang();
     const a = await createRestaurant({ name: 'A' });
     const b = await createRestaurant({ name: 'B' });
     const few = await createRestaurant({ name: '리뷰적음' });
+    const none = await createRestaurant({ name: '리뷰없음' });
     const notYet = await createRestaurant({ name: '계산전' });
     await stat(a.id, { reviewCount: 5, displayScore: 4.5 });
     await stat(b.id, { reviewCount: 8, displayScore: 4.8 });
     await stat(few.id, { reviewCount: 4, displayScore: 5 });
+    await stat(none.id, { reviewCount: 0, displayScore: 4.9 });
     await stat(notYet.id, { reviewCount: 9, displayScore: null });
     const res = await recommend(me.id, { type: 'RATING' });
-    expect(names(res)).toEqual(['B', 'A']);
-    expect(res.body.data.items[0].rating).toEqual({ score: 4.8, reviewCount: 8 });
+    // 리뷰가 적어도(4개) 바로 들어간다. 리뷰 0개·아직 계산 전은 빠진다
+    expect(names(res)).toEqual(['리뷰적음', 'B', 'A']);
+    expect(res.body.data.items[1].rating).toEqual({ score: 4.8, reviewCount: 8 });
   });
 
   it('카테고리를 고르지 않으면 좋아하는 음식(S-05-1) 가게를 먼저 보여 준다', async () => {
