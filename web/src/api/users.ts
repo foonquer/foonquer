@@ -35,6 +35,8 @@ export type MyProfile = {
   profileImageSource: 'CUSTOM' | 'DEFAULT';
   /** 탐방러 프로필 소개글 (60자) */
   bio: string | null;
+  /** 프로필 링크: 소개글 아래 이름만 링크로 보여 준다 */
+  link: ProfileLink | null;
   gender: Gender | null;
   ageGroup: AgeGroup | null;
   status: 'P' | 'A' | 'S';
@@ -92,11 +94,16 @@ export const NICKNAME_MAX = 10;
 export const BIO_MAX = 60;
 
 /** USER-05 프로필 수정 (바꿀 값만 보낸다, 소개글 null이면 지움) */
+/** 프로필 링크 (http·https 주소 + 20자 안의 이름, 예: 내 블로그) */
+export type ProfileLink = { url: string; name: string };
+
 export const updateProfile = (body: {
   nickname?: string;
   gender?: Gender;
   ageGroup?: AgeGroup;
   bio?: string | null;
+  /** null이면 지운다 */
+  link?: ProfileLink | null;
 }) =>
   api.call<{
     id: number;
@@ -105,6 +112,7 @@ export const updateProfile = (body: {
     gender: Gender;
     ageGroup: AgeGroup;
     bio: string | null;
+    link: ProfileLink | null;
   }>('PATCH', '/users/me', { body });
 
 /** 프로필 사진 형식·크기 (서버 USER-02와 같다) */

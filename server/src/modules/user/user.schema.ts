@@ -90,6 +90,22 @@ export const profileUpdateBody = z.object({
     .refine((v) => [...v].length <= 60, { error: 'BIO_TOO_LONG' })
     .nullable()
     .optional(),
+  /** 프로필 링크 (주소 + 보여 줄 이름, null이면 지움) — 소개글 아래 이름만 링크로 보여 준다 */
+  link: z
+    .object({
+      url: z
+        .string()
+        .trim()
+        .max(255, { error: 'INVALID_LINK' })
+        .regex(/^https?:\/\/[^\s/$.?#][^\s]*$/i, { error: 'INVALID_LINK' }),
+      name: z
+        .string()
+        .trim()
+        .min(1, { error: 'INVALID_LINK' })
+        .refine((v) => [...v].length <= 20, { error: 'INVALID_LINK' }),
+    })
+    .nullable()
+    .optional(),
 });
 export type ProfileUpdateBody = z.infer<typeof profileUpdateBody>;
 

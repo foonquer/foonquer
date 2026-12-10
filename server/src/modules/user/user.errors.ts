@@ -4,6 +4,11 @@ import { defineErrors, type ErrorCodeDef } from '../../common/errors/error-codes
 
 export const UserError = defineErrors({
   BIO_TOO_LONG: { status: 400, code: 'BIO_TOO_LONG', message: '소개글은 60자까지 쓸 수 있어요.' },
+  INVALID_LINK: {
+    status: 400,
+    code: 'INVALID_LINK',
+    message: '링크는 https://로 시작하는 주소와 20자 안의 이름으로 적어 주세요.',
+  },
   MEMBER_NOT_FOUND: { status: 404, code: 'MEMBER_NOT_FOUND', message: '탐험가를 찾을 수 없어요.' },
   NICKNAME_REQUIRED: { status: 400, code: 'NICKNAME_REQUIRED', message: '닉네임을 입력해 주세요.' },
   INVALID_NICKNAME: {

@@ -411,6 +411,7 @@ describe('USER-04 GET /users/me', () => {
       gender: 'M',
       ageGroup: 30,
       bio: null,
+      link: null,
       status: 'A',
       isAdmin: false,
       localRegions: [expect.objectContaining({ dongName: '가양동', sigunguName: '강서구' })],
@@ -475,7 +476,30 @@ describe('USER-05 PATCH /users/me', () => {
       gender: 'F',
       ageGroup: 30,
       bio: null,
+      link: null,
     });
+  });
+
+  it('프로필 링크: 주소와 이름을 같이 저장하고 null이면 지운다. http(s) 주소·20자 이름만', async () => {
+    const me = await createMember();
+    const saved = await update(me.id, {
+      link: { url: ' https://blog.naver.com/mk ', name: ' 내 블로그 ' },
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.data.link).toEqual({ url: 'https://blog.naver.com/mk', name: '내 블로그' });
+    const mine = await request(app).get('/api/v1/users/me').set('Authorization', bearer(me.id));
+    expect(mine.body.data.link).toEqual({ url: 'https://blog.naver.com/mk', name: '내 블로그' });
+
+    for (const link of [
+      { url: 'javascript:alert(1)', name: '링크' },
+      { url: 'blog.naver.com/mk', name: '링크' },
+      { url: 'https://blog.naver.com/mk', name: '' },
+      { url: 'https://blog.naver.com/mk', name: '가'.repeat(21) },
+    ]) {
+      expect((await update(me.id, { link })).body.code).toBe('INVALID_LINK');
+    }
+
+    expect((await update(me.id, { link: null })).body.data.link).toBeNull();
   });
 
   it('닉네임을 바꾸면 30일 동안 다시 못 바꾼다', async () => {

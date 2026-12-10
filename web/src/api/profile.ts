@@ -1,5 +1,6 @@
 // 탐방러 프로필·내 PICK·신고·차단 API (PROFILE-01·02, PICK-01·02, REPORT-01, BLOCK-01·02)
 
+import type { ProfileLink } from './users';
 import { api } from '../lib/api';
 import type { TrustLevel } from '../lib/trustLevel';
 import type { MyMukkaebi } from './mukkaebi';
@@ -71,6 +72,8 @@ export type MemberProfile = {
   nickname: string | null;
   profileImageUrl: string | null;
   bio: string | null;
+  /** 프로필 링크: 소개글 아래 이름만 링크로 */
+  link: ProfileLink | null;
   /** 신뢰 온도 — 내 프로필일 때만 (다른 사람은 null) */
   trustTemp: number | null;
   /** 리뷰어 단계 — 다른 사람은 잎새 이상일 때만 */

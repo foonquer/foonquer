@@ -10,6 +10,7 @@ const profile = (patch: Partial<MemberProfile> = {}): MemberProfile => ({
   nickname: '동네미식가',
   profileImageUrl: null,
   bio: '강서구 토박이 10년차, 국밥 · 칼국수 위주로 다녀요. https://blog.naver.com/mk.',
+  link: { url: 'https://instagram.com/mk', name: '인스타그램' },
   trustTemp: null,
   trustLevel: 'LEAF',
   title: '강서구 단골',
@@ -140,6 +141,11 @@ describe('탐방러 프로필 (PROFILE-01·02, REVIEW-10)', () => {
     expect(within(hero).getByRole('link', { name: 'https://blog.naver.com/mk' })).toHaveAttribute(
       'href',
       'https://blog.naver.com/mk',
+    );
+    // 프로필 링크는 이름만 보이고 누르면 주소로
+    expect(within(hero).getByRole('link', { name: '🔗 인스타그램' })).toHaveAttribute(
+      'href',
+      'https://instagram.com/mk',
     );
     expect(hero).toHaveTextContent('LV.12');
     expect(hero).toHaveTextContent('1,840 / 2,000');
@@ -406,6 +412,7 @@ describe('프로필 수정 — 사진·소개글 (USER-02·05·06·07)', () => {
     profileImageUrl: null,
     profileImageSource: 'DEFAULT',
     bio: null,
+    link: null,
     gender: 'M',
     ageGroup: 20,
     status: 'A',
@@ -486,6 +493,34 @@ describe('프로필 수정 — 사진·소개글 (USER-02·05·06·07)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: '저장하기' })[0]);
     await waitFor(() =>
       expect(server.calls('PATCH /users/me')[0]?.body).toEqual({ bio: '국밥 위주로 다녀요' }),
+    );
+  });
+
+  it('링크 주소와 이름을 같이 저장한다. 주소가 http(s)가 아니거나 이름이 없으면 저장할 수 없다', async () => {
+    const server = mockApi({
+      'GET /users/me': ok(me),
+      'PATCH /users/me': ok(
+        { ...me, link: { url: 'https://blog.naver.com/mk', name: '내 블로그' } },
+        '프로필을 저장했어요.',
+      ),
+    });
+    renderRoute('/me/profile');
+    const url = await screen.findByLabelText('링크 주소');
+    const save = () => screen.getAllByRole('button', { name: '저장하기' })[0];
+
+    fireEvent.change(url, { target: { value: 'blog.naver.com/mk' } });
+    expect(screen.getByText('https://로 시작하는 주소를 적어 주세요')).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+    fireEvent.change(url, { target: { value: 'https://blog.naver.com/mk' } });
+    expect(screen.getByText('링크에 보여 줄 이름을 적어 주세요')).toBeInTheDocument();
+    expect(save()).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('링크 이름'), { target: { value: ' 내 블로그 ' } });
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(server.calls('PATCH /users/me')[0]?.body).toEqual({
+        link: { url: 'https://blog.naver.com/mk', name: '내 블로그' },
+      }),
     );
   });
 });
