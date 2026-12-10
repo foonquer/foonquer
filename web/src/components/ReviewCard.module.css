@@ -32,6 +32,35 @@
   color: var(--mk-ink);
 }
 
+.nameRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nameRow .nickname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 로컬 / 외부 방문 (닉네임 옆) */
+.localBadge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: #f1f4ee;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--mk-muted);
+}
+
+.localBadge[data-local='true'] {
+  background: var(--mk-green-50);
+  color: var(--mk-forest);
+}
+
 .authorMeta {
   display: flex;
   align-items: center;
