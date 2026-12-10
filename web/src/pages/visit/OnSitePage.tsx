@@ -15,7 +15,6 @@ import { Screen } from '../../components/Screen';
 import { EmptyState, Loading } from '../../components/StateViews';
 import { useToast } from '../../components/Toast';
 import { ApiError, errorMessage } from '../../lib/api';
-import { readPhotoMeta, type PhotoMeta } from '../../lib/exif';
 import { formatDistance, formatTime, joinDot } from '../../lib/format';
 import { boundsAround, metersBetween } from '../../lib/geo';
 import { type Coords, getPreciseCoords } from '../../lib/geolocation';
@@ -45,7 +44,13 @@ type Check = {
   readyAt?: number;
   me: Coords;
 };
-type Photo = { file: File; url: string };
+/** source: 카메라로 바로 찍음(찍은 순간 내 위치 capture를 같이 보낸다) / 갤러리에서 고름 */
+type Photo = {
+  file: File;
+  url: string;
+  source: 'CAMERA' | 'GALLERY';
+  capture?: Coords & { accuracyM: number };
+};
 
 type Step =
   | { kind: 'start' }
@@ -56,7 +61,7 @@ type Step =
   | { kind: 'blocked'; message: string; pendingVisitId?: number }
   | { kind: 'photo'; check: Check; unclear?: boolean }
   | { kind: 'confirm'; check: Check; photo: Photo }
-  | { kind: 'ready'; check: Check; photo: Photo; key: string; meta: PhotoMeta };
+  | { kind: 'ready'; check: Check; photo: Photo; key: string };
 
 /**
  * 현장인증 /visits/new/on-site?restaurantId= — 정복 미션 1 위치 확인(VISIT-01) → 2 음식 사진(VISIT-02).
@@ -365,20 +370,35 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const pickPhoto = (c: Check, files: FileList | null) => {
+  const pickPhoto = async (c: Check, files: FileList | null, source: Photo['source']) => {
     const file = files?.[0];
-    if (file)
-      setStep({ kind: 'confirm', check: c, photo: { file, url: URL.createObjectURL(file) } });
+    if (!file) return;
+    let capture: Photo['capture'];
+    if (source === 'CAMERA') {
+      // 카메라는 찍은 순간 내 위치로 가게에서 찍었는지 본다 (사진 파일의 위치는 폰이 지운다)
+      setBusy(true);
+      try {
+        const me = await getPreciseCoords();
+        capture = { lat: me.lat, lng: me.lng, accuracyM: me.accuracyM };
+      } catch {
+        toast('지금 위치를 확인하지 못했어요. 위치 권한을 켜고 다시 찍어 주세요.');
+        return;
+      } finally {
+        setBusy(false);
+      }
+    }
+    setStep({
+      kind: 'confirm',
+      check: c,
+      photo: { file, url: URL.createObjectURL(file), source, capture },
+    });
   };
 
   const confirmPhoto = async (c: Check, photo: Photo) => {
     setBusy(true);
     try {
-      const [key, meta] = await Promise.all([
-        uploadImage(photo.file, 'SITE_PHOTO'),
-        readPhotoMeta(photo.file),
-      ]);
-      setStep({ kind: 'ready', check: c, photo, key, meta });
+      const key = await uploadImage(photo.file, 'SITE_PHOTO');
+      setStep({ kind: 'ready', check: c, photo, key });
     } catch (err) {
       toast(errorMessage(err));
     } finally {
@@ -389,11 +409,13 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
   const conquer = async (s: Extract<Step, { kind: 'ready' }>) => {
     setBusy(true);
     try {
+      // 갤러리 사진의 촬영 위치·시각은 서버가 파일에서 직접 읽는다
       const result = await completeOnSite(s.check.verificationId, {
         sitePhotoKey: s.key,
-        photoTakenAt: s.meta.takenAt,
-        photoLat: s.meta.lat,
-        photoLng: s.meta.lng,
+        source: s.photo.source,
+        captureLat: s.photo.capture?.lat,
+        captureLng: s.photo.capture?.lng,
+        captureAccuracyM: s.photo.capture?.accuracyM,
       });
       pendingOnSite.clear(s.check.verificationId);
       if (result.reward.point > 0)
@@ -404,12 +426,14 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
       navigate(`/visits/${result.verificationId}/follow`, { replace: true });
     } catch (err) {
       setBusy(false);
-      // 사진의 위치·시간이 안 맞거나(PHOTO_MISMATCH) 음식이 안 보이거나(PHOTO_UNCLEAR) 가게 종류 음식이 아니면(PHOTO_WRONG_FOOD, AI 확인) 다른 사진으로
+      // 사진의 위치·시간이 안 맞거나(PHOTO_MISMATCH·PHOTO_TOO_FAR) 음식이 안 보이거나(PHOTO_UNCLEAR) 가게 종류 음식이 아니면(PHOTO_WRONG_FOOD, AI 확인) 다른 사진으로
       if (
         err instanceof ApiError &&
         (err.code === 'PHOTO_MISMATCH' ||
           err.code === 'PHOTO_UNCLEAR' ||
-          err.code === 'PHOTO_WRONG_FOOD')
+          err.code === 'PHOTO_WRONG_FOOD' ||
+          err.code === 'PHOTO_TOO_FAR' ||
+          err.code === 'CAPTURE_LOCATION_REQUIRED')
       ) {
         toast(errorMessage(err));
         return setStep({ kind: 'photo', check: s.check, unclear: true });
@@ -579,9 +603,9 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
               <p className={styles.until}>
                 ✓ 위치 확인 완료 ·{' '}
                 {formatTime(step.check.expiresAt)
-                  ? `${formatTime(step.check.expiresAt)}까지 올리면 돼요. `
+                  ? `${formatTime(step.check.expiresAt)}까지 인증할 수 있어요. `
                   : ''}
-                다 먹고 올려도 괜찮아요
+                카메라로 찍을 땐 가게에서 찍어 주세요
               </p>
             )}
             {step.unclear && (
@@ -595,10 +619,14 @@ function OnSite({ r, passed }: { r: RestaurantDetail; passed: PassedCoords | nul
                 </p>
               </div>
             )}
-            <PhotoPicker check={step.check} onPick={(files) => pickPhoto(step.check, files)} />
+            <PhotoPicker
+              check={step.check}
+              busy={busy}
+              onPick={(files, source) => void pickPhoto(step.check, files, source)}
+            />
             <p className={styles.caption}>
-              AI가 사진 속 음식이 이 가게 음식인지 보고, 사진에 담긴 위치·촬영 시간으로 방문을
-              확인해요.
+              카메라는 찍은 자리가 가게 근처인지, 갤러리 사진은 사진에 담긴 위치·촬영 시간을 보고,
+              AI가 이 가게 음식인지 확인해요.
             </p>
           </div>
         </Screen>
@@ -690,10 +718,13 @@ const stayMinutes = (c: Check) => Math.ceil(Math.max(0, (c.readyAt ?? 0) - Date.
  */
 function PhotoPicker({
   check,
+  busy,
   onPick,
 }: {
   check: Check;
-  onPick: (files: FileList | null) => void;
+  /** 카메라로 찍은 뒤 지금 위치를 재는 중 */
+  busy: boolean;
+  onPick: (files: FileList | null, source: Photo['source']) => void;
 }) {
   const left = useCountdown(check.readyAt ?? 0);
   const waiting = left > 0;
@@ -710,15 +741,15 @@ function PhotoPicker({
       {/* 카메라로 바로 찍기 (폰에서 capture로 카메라가 열린다) */}
       <label className={styles.camera} data-disabled={waiting}>
         <span aria-hidden="true">📷</span>
-        <span>카메라로 바로 찍기</span>
+        <span>{busy ? '지금 위치 확인 중…' : '카메라로 바로 찍기'}</span>
         <input
           type="file"
           accept={IMAGE_ACCEPT}
           capture="environment"
           hidden
-          disabled={waiting}
+          disabled={waiting || busy}
           aria-label="음식 사진 찍기"
-          onChange={(e) => onPick(e.target.files)}
+          onChange={(e) => onPick(e.target.files, 'CAMERA')}
         />
       </label>
       <label className={styles.picker} data-disabled={waiting}>
@@ -734,7 +765,7 @@ function PhotoPicker({
           hidden
           disabled={waiting}
           aria-label="음식 사진 고르기"
-          onChange={(e) => onPick(e.target.files)}
+          onChange={(e) => onPick(e.target.files, 'GALLERY')}
         />
       </label>
     </>

@@ -1,22 +1,13 @@
-// 갤러리 사진의 EXIF에서 촬영 시각·위치를 읽는다 (현장인증 VISIT-02 보강 검증).
-// 브라우저나 기기가 EXIF를 지웠으면 빈 값 — 서버는 위치 확인만으로도 통과시킨다.
+import { type BucketKind, readObjectHead } from './storage';
+
+// 사진 EXIF에서 촬영 시각·위치를 읽는다 (현장인증 VISIT-02, 2026-12-10).
+// 앱이 보낸 숫자를 믿지 않고 서버가 올라온 파일을 직접 읽는다 (전에는 web/src/lib/exif.ts에서 읽어 보냈다).
+// 폰이 위치를 지운 사진(대부분의 웹 업로드)은 위치 없이 시각만 나오거나 빈 값이다.
 
 export type PhotoMeta = { takenAt?: string; lat?: number; lng?: number };
 
 const SOI = 0xffd8;
 const APP1 = 0xffe1;
-
-/** JPEG 앞부분만 읽는다 (EXIF는 APP1에 있다) */
-const READ_BYTES = 256 * 1024;
-
-export async function readPhotoMeta(file: Blob): Promise<PhotoMeta> {
-  try {
-    const view = new DataView(await file.slice(0, READ_BYTES).arrayBuffer());
-    return parseExif(view);
-  } catch {
-    return {};
-  }
-}
 
 export function parseExif(view: DataView): PhotoMeta {
   if (view.byteLength < 4 || view.getUint16(0) !== SOI) return {};
@@ -92,4 +83,19 @@ function readTiff(view: DataView, tiff: number): PhotoMeta {
     }
   }
   return meta;
+}
+
+/** JPEG 앞부분만 읽는다 (EXIF는 APP1에 있다) */
+const READ_BYTES = 256 * 1024;
+
+/** 스토리지에 올라온 사진의 EXIF. JPEG가 아니거나 읽지 못하면 빈 값 */
+export async function readStoredPhotoMeta(key: string, bucket: BucketKind): Promise<PhotoMeta> {
+  if (!/\.jpe?g$/i.test(key)) return {};
+  try {
+    const head = await readObjectHead(key, READ_BYTES, bucket);
+    if (!head) return {};
+    return parseExif(new DataView(head.buffer, head.byteOffset, head.byteLength));
+  } catch {
+    return {};
+  }
 }

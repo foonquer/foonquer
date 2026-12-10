@@ -47,6 +47,16 @@ export const VisitError = defineErrors({
     code: 'PHOTO_UNCLEAR',
     message: '음식이 보이지 않는 사진이에요. 음식이나 식사 장면이 보이게 찍어 주세요.',
   },
+  CAPTURE_LOCATION_REQUIRED: {
+    status: 400,
+    code: 'CAPTURE_LOCATION_REQUIRED',
+    message: '카메라로 찍을 땐 지금 위치를 같이 확인해요. 위치 권한을 허용해 주세요.',
+  },
+  PHOTO_TOO_FAR: {
+    status: 400,
+    code: 'PHOTO_TOO_FAR',
+    message: '사진을 찍은 곳이 가게에서 너무 멀어요. 가게에서 찍어 주세요.',
+  },
   PHOTO_WRONG_FOOD: {
     status: 422,
     code: 'PHOTO_WRONG_FOOD',

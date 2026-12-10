@@ -29,11 +29,18 @@ const COORD_ERROR = { error: 'INVALID_COORDINATE' } as const;
 export const onSiteBody = z
   .object({
     sitePhotoKey: z.string().min(1).max(255),
+    /** CAMERA 앱에서 바로 찍음 (찍은 순간의 내 위치 capture*가 가게 100m 안이어야) / GALLERY 갤러리에서 고름 (기본) */
+    source: z.enum(['CAMERA', 'GALLERY']).default('GALLERY'),
+    captureLat: z.number(COORD_ERROR).min(-90, COORD_ERROR).max(90, COORD_ERROR).optional(),
+    captureLng: z.number(COORD_ERROR).min(-180, COORD_ERROR).max(180, COORD_ERROR).optional(),
+    captureAccuracyM: z.number().nonnegative().max(100_000).optional(),
+    // 예전 앱이 보내던 EXIF 값 (2026-12-10부터 서버가 파일에서 직접 읽어 쓰지 않는다)
     photoTakenAt: z.iso.datetime({ offset: true }).optional(),
     photoLat: z.number(COORD_ERROR).min(-90, COORD_ERROR).max(90, COORD_ERROR).optional(),
     photoLng: z.number(COORD_ERROR).min(-180, COORD_ERROR).max(180, COORD_ERROR).optional(),
   })
-  .refine((b) => (b.photoLat === undefined) === (b.photoLng === undefined), COORD_ERROR);
+  .refine((b) => (b.photoLat === undefined) === (b.photoLng === undefined), COORD_ERROR)
+  .refine((b) => (b.captureLat === undefined) === (b.captureLng === undefined), COORD_ERROR);
 export type OnSiteBody = z.infer<typeof onSiteBody>;
 
 /** VISIT-03 */
