@@ -770,6 +770,8 @@ describe('음식점 상세 (REST-01)', () => {
     expect(sheet).toHaveTextContent('4.2×0.3 + 4.3×0.3 + 4.5×0.2 + 4.2×0.2 = 4.3');
     fireEvent.click(within(sheet).getByRole('button', { name: '확인했어요' }));
 
+    // 아래 버튼: 찜하기(가고 싶은 곳) + 내 리뷰 보기
+    expect(screen.getByRole('button', { name: '찜하기' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: '내 리뷰 보기' }));
     expect(router.state.location.pathname).toBe('/reviews/9');
   });
