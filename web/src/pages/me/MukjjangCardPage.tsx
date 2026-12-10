@@ -116,15 +116,15 @@ export function MukjjangCardPage() {
       toast({ message: '카드 이미지를 저장했어요', check: true });
     });
 
-  // 휴대폰이면 공유 창에서 인스타그램을 고른다. 파일 공유를 못 하는 브라우저는 저장으로
-  const story = () =>
+  // 휴대폰이면 공유 창(인스타그램·카카오톡 등)을 연다. 파일 공유를 못 하는 브라우저는 저장으로
+  const share = () =>
     withImage(async (file) => {
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: `${card.sigunguName} 먹짱` });
         return;
       }
       download(file, fileName);
-      toast('이미지를 저장했어요. 인스타그램 스토리에서 올려 보세요');
+      toast('이미지를 저장했어요. 원하는 곳에 올려 보세요');
     });
 
   const copyLink = async () => {
@@ -167,9 +167,9 @@ export function MukjjangCardPage() {
           ))}
         </div>
         <div className={styles.actions}>
-          <button type="button" onClick={story} disabled={busy} data-tone="coral">
+          <button type="button" onClick={share} disabled={busy} data-tone="coral">
             <span aria-hidden="true">↗</span>
-            인스타 스토리
+            공유
           </button>
           <button type="button" onClick={save} disabled={busy} data-tone="forest">
             <span aria-hidden="true">↓</span>
