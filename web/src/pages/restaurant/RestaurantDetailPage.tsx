@@ -10,7 +10,7 @@ import { FoodImage } from '../../components/FoodImage';
 import { ReviewCard } from '../../components/ReviewCard';
 import { Screen } from '../../components/Screen';
 import { EmptyState, Loading } from '../../components/StateViews';
-import { TasteCriteriaSheet } from '../../components/TasteSheets';
+import { MyOverallSheet, TasteCriteriaSheet } from '../../components/TasteSheets';
 import { useToast } from '../../components/Toast';
 import { ApiError, errorMessage } from '../../lib/api';
 import { formatDistance, formatScore, joinDot, MIN_REVIEWS_FOR_RATING } from '../../lib/format';
@@ -99,6 +99,7 @@ function Detail({
   const navigate = useNavigate();
   const toast = useToast();
   const [criteriaOpen, setCriteriaOpen] = useState(false);
+  const [overallOpen, setOverallOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   // 상황 맞춤 결과에서 열었으면 "…에 맞는 이유" 카드 (피그마 3-4 ⑦)
   const situation = (useLocation().state as { situation?: SituationContext } | null)?.situation;
@@ -109,6 +110,7 @@ function Detail({
   );
   const score = formatScore(r.rating.score);
   const myScore = formatScore(r.my.myScore);
+  const overall = formatScore(r.myOverall.score);
   const closed = r.status === 'C';
   const hours = businessLine(r.businessStatus);
 
@@ -201,6 +203,21 @@ function Detail({
             reviewCount={r.rating.reviewCount}
             firstConquest={r.my.conquestState !== 'CONQUERED' && !r.my.conqueredInPastSeason}
           />
+        )}
+        {/* 종합 평점(내 취향 비중 반영) — 누르면 항목별 평균과 비중 */}
+        {score && overall && (
+          <button
+            type="button"
+            className={styles.overall}
+            onClick={() => setOverallOpen(true)}
+            aria-label={`내 종합 평점 ${overall}, 항목별 평균 보기`}
+          >
+            <span className={styles.overallLabel}>내 종합 평점</span>
+            <span className={styles.overallScore}>
+              <StarIcon /> {overall}
+            </span>
+            <span className={styles.overallLink}>항목별 평균 ›</span>
+          </button>
         )}
         {r.rating.score !== null && (
           <button type="button" className={styles.criteria} onClick={() => setCriteriaOpen(true)}>
@@ -312,6 +329,12 @@ function Detail({
           reasons={situation.reasons}
         />
       )}
+      <MyOverallSheet
+        open={overallOpen}
+        onClose={() => setOverallOpen(false)}
+        tasteScore={r.rating.score}
+        myOverall={r.myOverall}
+      />
       <TasteCriteriaSheet
         open={criteriaOpen}
         onClose={() => setCriteriaOpen(false)}
