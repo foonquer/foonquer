@@ -2,7 +2,6 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Review } from '../api/reviews';
 import type { Verification } from '../api/visits';
-import { parseExif } from '../lib/exif';
 import { setMyCoordsForTest } from '../lib/useMyCoords';
 import { fail, mockApi, ok } from './http';
 import { renderRoute } from './render';
@@ -659,10 +658,63 @@ describe('방문 인증', () => {
     ).toBeInTheDocument();
     // 정복 준비가 끝나면 이어서 하기에서 지운다
     expect(localStorage.getItem('mk:pending-onsite')).toBeNull();
+    // 갤러리 사진: 위치·시각은 서버가 파일에서 읽는다
     expect(server.calls('POST /visit-verifications/:id/on-site')[0].body).toEqual({
       sitePhotoKey: 'receipt/1/a.jpg',
+      source: 'GALLERY',
     });
     expect(await screen.findByText(/새맛집까지 이동 중|새맛집 도착!/)).toBeInTheDocument();
+  });
+
+  it('현장인증: 카메라로 찍으면 찍은 순간 내 위치를 같이 보내고, 멀면(PHOTO_TOO_FAR) 다시 찍게 한다', async () => {
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (done: (p: object) => void) =>
+          done({ coords: { latitude: 37.5627, longitude: 126.8572, accuracy: 12 } }),
+      },
+    });
+    const server = mockApi({
+      ...UPLOAD,
+      'GET /restaurants/:id': ok({
+        restaurantId: 7,
+        name: '새맛집',
+        categoryName: '한식',
+        dongName: '가양동',
+        lat: 37.5628,
+        lng: 126.8571,
+      }),
+      'POST /visit-verifications/location-checks': ok({
+        verificationId: 40,
+        restaurantId: 7,
+        distanceM: 42,
+        allowedM: 100,
+        expiresAt: '2099-09-25T12:50:00+09:00',
+      }),
+      'POST /visit-verifications/:id/on-site': fail(
+        400,
+        'PHOTO_TOO_FAR',
+        '사진을 찍은 곳이 가게에서 너무 멀어요. 가게에서 찍어 주세요.',
+      ),
+    });
+    renderRoute('/visits/new/on-site?restaurantId=7');
+    fireEvent.click(await screen.findByRole('button', { name: '위치 권한 허용하기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '위치 확인하고 다음으로' }));
+    fireEvent.change(screen.getByLabelText('음식 사진 찍기'), { target: { files: [photo()] } });
+    fireEvent.click(await screen.findByRole('button', { name: '이 사진 사용하기' }));
+    fireEvent.click(await screen.findByRole('button', { name: '새맛집 정복하기' }));
+
+    expect(
+      await screen.findByText('사진을 찍은 곳이 가게에서 너무 멀어요. 가게에서 찍어 주세요.'),
+    ).toBeInTheDocument();
+    expect(server.calls('POST /visit-verifications/:id/on-site')[0].body).toEqual({
+      sitePhotoKey: 'receipt/1/a.jpg',
+      source: 'CAMERA',
+      captureLat: 37.5627,
+      captureLng: 126.8572,
+      captureAccuracyM: 12,
+    });
+    expect(screen.getByLabelText('음식 사진 찍기')).toBeInTheDocument();
   });
 
   it('현장인증: 음식이 안 보이는 사진(PHOTO_UNCLEAR)이면 알리고 다른 사진을 고르게 한다', async () => {
@@ -758,7 +810,9 @@ describe('방문 인증', () => {
       expect(resume).toHaveTextContent(`${expiresAt.slice(11, 16)}까지 음식 사진만 올리면 돼요`);
       fireEvent.click(resume);
 
-      expect(await screen.findByText(/위치 확인 완료 · .*까지 올리면 돼요/)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/위치 확인 완료 · .*까지 인증할 수 있어요/),
+      ).toBeInTheDocument();
       expect(screen.getByLabelText(/탭해서 갤러리에서 사진을 골라주세요/)).toBeInTheDocument();
       expect(server.calls('POST /visit-verifications/location-checks')).toHaveLength(1);
     });
@@ -805,7 +859,9 @@ describe('방문 인증', () => {
         },
       });
       renderRoute('/visits/new/on-site?restaurantId=7');
-      expect(await screen.findByText(/위치 확인 완료 · .*까지 올리면 돼요/)).toBeInTheDocument();
+      expect(
+        await screen.findByText(/위치 확인 완료 · .*까지 인증할 수 있어요/),
+      ).toBeInTheDocument();
 
       localStorage.setItem('mk:pending-onsite', saved(41)); // 다른 탭이 새로 확인
       release();
@@ -1291,74 +1347,5 @@ describe('내 취향 설정', () => {
       service: 'NORMAL',
       price: 'IMPORTANT',
     });
-  });
-});
-
-describe('parseExif', () => {
-  /** SOI + APP1(Exif) + TIFF(II) — IFD0에 Exif·GPS 포인터, 촬영 시각과 위도·경도 */
-  function jpegWithExif() {
-    const tiff: number[] = [];
-    const u16 = (v: number) => tiff.push(v & 0xff, v >> 8);
-    const u32 = (v: number) => tiff.push(v & 0xff, (v >> 8) & 0xff, (v >> 16) & 0xff, v >>> 24);
-    /** IFD 항목: 값이 4바이트 안이면 그 자리에(bytes), 아니면 값이 있는 offset */
-    const entry = (tag: number, type: number, count: number, value: number | number[]) => {
-      u16(tag);
-      u16(type);
-      u32(count);
-      if (typeof value === 'number') u32(value);
-      else tiff.push(...value);
-    };
-    // 헤더
-    tiff.push(0x49, 0x49);
-    u16(42);
-    u32(8);
-    // IFD0 (offset 8): 2개 항목
-    u16(2);
-    entry(0x8769, 4, 1, 38); // Exif IFD
-    entry(0x8825, 4, 1, 76); // GPS IFD
-    u32(0);
-    // Exif IFD (offset 38): DateTimeOriginal (ASCII 20) → 값은 offset 56
-    u16(1);
-    entry(0x9003, 2, 20, 56);
-    u32(0);
-    for (const c of '2026:09:25 12:34:56\0') tiff.push(c.charCodeAt(0));
-    // GPS IFD (offset 76): N, 위도, E, 경도 → 유리수는 offset 130, 154
-    u16(4);
-    entry(1, 2, 2, [0x4e, 0, 0, 0]);
-    entry(2, 5, 3, 130);
-    entry(3, 2, 2, [0x45, 0, 0, 0]);
-    entry(4, 5, 3, 154);
-    u32(0);
-    for (const [n, d] of [
-      [37, 1],
-      [33, 1],
-      [4572, 100],
-      [126, 1],
-      [51, 1],
-      [2592, 100],
-    ]) {
-      u32(n);
-      u32(d);
-    }
-    const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
-    const length = exif.length + 2;
-    return new DataView(
-      new Uint8Array([0xff, 0xd8, 0xff, 0xe1, length >> 8, length & 0xff, ...exif]).buffer,
-    );
-  }
-
-  it('촬영 시각(한국 시간)과 GPS 위치를 읽는다', () => {
-    expect(parseExif(jpegWithExif())).toEqual({
-      takenAt: '2026-09-25T12:34:56+09:00',
-      lat: 37.5627,
-      lng: 126.8572,
-    });
-  });
-
-  it('JPEG가 아니거나 EXIF가 없으면 빈 값', () => {
-    expect(parseExif(new DataView(new Uint8Array([0x89, 0x50, 0x4e, 0x47]).buffer))).toEqual({});
-    expect(parseExif(new DataView(new Uint8Array([0xff, 0xd8, 0xff, 0xd9, 0, 2]).buffer))).toEqual(
-      {},
-    );
   });
 });

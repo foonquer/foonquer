@@ -47,7 +47,14 @@ export const checkLocation = (body: {
 /** VISIT-02 현장 사진 인증 */
 export const completeOnSite = (
   verificationId: number,
-  body: { sitePhotoKey: string; photoTakenAt?: string; photoLat?: number; photoLng?: number },
+  body: {
+    sitePhotoKey: string;
+    /** CAMERA면 찍은 순간 내 위치(capture*)가 가게 100m 안이어야 한다. 갤러리 사진의 EXIF는 서버가 파일에서 읽는다 */
+    source: 'CAMERA' | 'GALLERY';
+    captureLat?: number;
+    captureLng?: number;
+    captureAccuracyM?: number;
+  },
 ) =>
   api.post<{
     verificationId: number;
