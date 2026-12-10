@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { getSavedRestaurants, type SavedTab } from '../../api/saved';
+import pinConquered from '../../assets/illust/pin-conquered.svg';
+import pinUnconquered from '../../assets/illust/pin-unconquered.svg';
 import { Button, ButtonLink } from '../../components/Button';
 import { Screen } from '../../components/Screen';
 import { MapView } from '../../components/MapView';
@@ -90,8 +92,15 @@ export function ListPage() {
           <MapView fit pins={pins} selectedId={selectedId} onPinClick={setSelectedId} />
           <span className={styles.mapChip}>전국 · 저장 {summary.totalCount}</span>
           <p className={styles.legend}>
-            <span>☆ 가고 싶은 곳</span>
-            <span>★ 정복한 곳</span>
+            {/* 지도 핀과 같은 음식점 마크 */}
+            <span>
+              <img src={pinUnconquered} alt="" aria-hidden="true" />
+              가고 싶은 곳
+            </span>
+            <span>
+              <img src={pinConquered} alt="" aria-hidden="true" />
+              정복한 곳
+            </span>
           </p>
         </div>
         {pin && (

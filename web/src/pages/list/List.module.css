@@ -81,6 +81,17 @@
   font-weight: 700;
 }
 
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend img {
+  width: 14px;
+  height: 16px;
+}
+
 .legend span:first-child {
   color: var(--mk-coral-text);
 }
