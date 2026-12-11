@@ -15,12 +15,6 @@ export type MyOverall = {
   items: { key: TasteKey; average: number | null; weightPercent: number | null }[];
 };
 
-/** 가게 종합 평점: 맛·청결·양·서비스·가격 평균의 단순 평균 (모두에게 같다) */
-export type StoreOverall = {
-  score: number | null;
-  items: { key: TasteKey; average: number | null }[];
-};
-
 export type BusinessStatus = {
   isOpen: boolean;
   todayOpenTime: string | null;
@@ -149,8 +143,6 @@ export type RestaurantDetail = {
   businessStatus: BusinessStatus | null;
   rating: Rating;
   /** 항목별 평균의 "내 종합"과 계산 보기 시트 */
-  /** 가게 종합 평점 (맛 별점 아래, 누르면 항목별 평균). 옛 서버 응답에는 없을 수 있다 */
-  storeOverall?: StoreOverall;
   myOverall: MyOverall;
   /** 마패: 뒷광고·리뷰 이벤트가 확인된 가게 → "리뷰 이벤트를 하는 가게입니다" */
   hasMapae: boolean;

@@ -81,24 +81,6 @@ export function detailStatsOf(stat: Stat) {
 }
 
 /**
- * 가게 종합 평점 (2026-12-11, 모두에게 같다): 맛·청결·양·서비스·가격 평균을 똑같은 비중으로 평균.
- * 맛 평균은 맛 별점(rating.score), 평가가 없는 항목은 뺀다. 맛 별점이 없으면(리뷰 0개) null.
- * 예) 맛 3.5·청결 3·양 2·서비스 3·가격 2 → 2.7
- */
-export function storeOverallOf(stat: Stat) {
-  const taste = ratingOf(stat).score;
-  const d = detailStatsOf(stat);
-  const items = TASTE_KEYS.map((key) => ({
-    key,
-    average: key === 'taste' ? taste : d[key],
-  }));
-  const used = items.flatMap((i) => (i.average === null ? [] : [i.average]));
-  const score =
-    taste === null ? null : Math.round((used.reduce((a, b) => a + b, 0) / used.length) * 10) / 10;
-  return { score, items };
-}
-
-/**
  * 내 종합 별점 (ERD v1.4, 피그마 3-2): 항목 평균 × 내 취향 비중. 맛 평균은 맛 별점(rating.score)을 쓴다.
  * 세부 별점이 없는 항목은 빼고 남은 항목끼리 비중을 다시 나눈다. 맛 별점이 없으면 null.
  * 예) 맛 4.4·청결 4.3·양 4.4·서비스 4.5·가격 4.2, 비중 30·30·10·10·20% → 4.3
