@@ -38,6 +38,8 @@ export type MapRestaurant = {
   name: string;
   categoryId: number | null;
   categoryName: string | null;
+  /** 시연용 가짜 가게 (현장인증 근처 가게에 1km 안이면 보여 준다). 옛 서버 응답에는 없다 */
+  isDemo?: boolean;
   lat: number;
   lng: number;
   conquestState: ConquestState;

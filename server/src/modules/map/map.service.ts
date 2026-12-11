@@ -7,7 +7,12 @@ import { requireCategory } from '../restaurant/category';
 import { saveKakaoPlaceId } from '../restaurant/kakao-link';
 import { loadMyStates, myStateOf } from '../restaurant/my-state';
 import { ratingOf } from '../restaurant/restaurant-stats';
-import { normalizeStoreName, storeNameMatches } from '../visit/visit.service';
+import {
+  DEMO_ALLOWED_DISTANCE_M,
+  DEMO_CATEGORY_DETAIL,
+  normalizeStoreName,
+  storeNameMatches,
+} from '../visit/visit.service';
 import type { MapRestaurantsQuery, NearbyPlacesQuery } from './map.schema';
 
 /** 한 번에 돌려주는 최대 가게 수. 넘으면 truncated = true ("지도를 확대해 보세요") */
@@ -57,8 +62,12 @@ export async function getMapRestaurants(userId: bigint, q: MapRestaurantsQuery) 
   const rows = await prisma.$queryRaw<{ id: bigint }[]>`
     SELECT r.id FROM restaurant r
     WHERE r.status = 'A'
-      AND r.lat BETWEEN ${q.swLat} AND ${q.neLat}
-      AND r.lng BETWEEN ${q.swLng} AND ${q.neLng}
+      AND (
+        (r.lat BETWEEN ${q.swLat} AND ${q.neLat} AND r.lng BETWEEN ${q.swLng} AND ${q.neLng})
+        -- 시연용 가게는 가운데에서 1km 안이면 같이 (실내 GPS가 어긋나도 현장인증 근처 가게에 뜨게)
+        OR (r.category_detail = ${DEMO_CATEGORY_DETAIL}
+          AND ST_Distance_Sphere(POINT(r.lng, r.lat), POINT(${centerLng}, ${centerLat})) <= ${DEMO_ALLOWED_DISTANCE_M})
+      )
       ${q.categoryId !== undefined ? Prisma.sql`AND r.category_id = ${q.categoryId}` : Prisma.empty}
       ${conquestFilter}
       ${mineFilter}
@@ -74,6 +83,7 @@ export async function getMapRestaurants(userId: bigint, q: MapRestaurantsQuery) 
         id: true,
         name: true,
         categoryId: true,
+        categoryDetail: true,
         category: { select: { name: true } },
         lat: true,
         lng: true,
@@ -93,6 +103,8 @@ export async function getMapRestaurants(userId: bigint, q: MapRestaurantsQuery) 
       name: r.name,
       categoryId: r.categoryId,
       categoryName: r.category?.name ?? null,
+      /** 시연용 가짜 가게 — 현장인증 근처 가게에서 1km 안이면 보여 준다 */
+      isDemo: r.categoryDetail === DEMO_CATEGORY_DETAIL,
       lat: r.lat.toNumber(),
       lng: r.lng.toNumber(),
       conquestState: state.conquestState,

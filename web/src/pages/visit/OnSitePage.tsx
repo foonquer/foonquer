@@ -28,6 +28,8 @@ import styles from './Visit.module.css';
 const NEARBY_RADIUS_M = 100;
 /** 가까운 순으로 이만큼만 보여 준다 */
 const NEARBY_MAX_ITEMS = 20;
+/** 시연용 가짜 가게는 이 거리(m) 안이면 근처 가게에 보여 준다 (서버 DEMO_ALLOWED_DISTANCE_M) */
+const DEMO_RADIUS_M = 1000;
 /** 근처 가게 고르기에서 잰 위치를 잰 뒤 이 시간(ms) 안에만 위치 확인에 그대로 쓴다 */
 const PASSED_COORDS_MAX_AGE_MS = 60_000;
 
@@ -121,7 +123,8 @@ function PickNearby() {
       if (controller.signal.aborted) return;
       const near = items
         .map((r) => ({ ...r, distanceM: Math.round(metersBetween(me, r)) }))
-        .filter((r) => r.distanceM <= NEARBY_RADIUS_M)
+        // 시연용 가게는 실내 GPS가 어긋나도 뜨게 1km 안이면 (서버도 1km까지 인증)
+        .filter((r) => r.distanceM <= (r.isDemo ? DEMO_RADIUS_M : NEARBY_RADIUS_M))
         .slice(0, NEARBY_MAX_ITEMS);
       setPickedId(near[0]?.restaurantId ?? null);
       setStep({ kind: 'list', me, measuredAt, items: near });

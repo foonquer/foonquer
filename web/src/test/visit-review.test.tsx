@@ -310,6 +310,24 @@ describe('방문 인증', () => {
       expect(screen.getByRole('button', { name: '위치 권한 허용하기' })).toBeEnabled();
     });
 
+    it('시연용 가게는 100m 밖이어도 1km 안이면 근처 가게에 보여 준다', async () => {
+      mockApi({
+        'GET /map/restaurants': ok({
+          items: [
+            { ...shop(9, '캡스톤 시연용 가짜 가게', 600, 0), isDemo: true },
+            shop(8, '먼국밥', 600, 0),
+          ],
+          totalCount: 2,
+          truncated: false,
+        }),
+      });
+      renderRoute('/visits/new/on-site');
+      fireEvent.click(await screen.findByRole('button', { name: '위치 권한 허용하기' }));
+      const list = await screen.findByRole('radiogroup', { name: '지금 있는 가게' });
+      expect(list).toHaveTextContent('캡스톤 시연용 가짜 가게');
+      expect(list).not.toHaveTextContent('먼국밥');
+    });
+
     it('100m 안에 가게가 없으면 알려 주고 다시 찾거나 검색할 수 있다', async () => {
       mockApi({ 'GET /map/restaurants': ok({ items: [], totalCount: 0, truncated: false }) });
       renderRoute('/visits/new/on-site');
