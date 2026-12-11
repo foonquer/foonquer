@@ -32,6 +32,18 @@ export const LOCATION_CHECK_TTL_SEC = 2 * 60 * 60;
 export const DEMO_CATEGORY_DETAIL = 'DEMO 시연용';
 const DEMO_STAY_SEC = 5;
 
+/**
+ * 시연용 가게의 현장 인증 허용 거리 (m). 발표장 실내에서는 폰 GPS가 100m 넘게 어긋나기도 해서 (2026-12-11)
+ * 근처 가게 고르기(MAP-01)에도 이 거리 안이면 시연용 가게를 같이 보여 준다
+ */
+export const DEMO_ALLOWED_DISTANCE_M = 1000;
+
+/** 이 가게의 현장 인증 허용 거리(m): 보통 100m, 시연용 가게는 1km */
+const allowedDistanceFor = (restaurant: { categoryDetail: string | null } | null) =>
+  restaurant?.categoryDetail === DEMO_CATEGORY_DETAIL
+    ? DEMO_ALLOWED_DISTANCE_M
+    : ALLOWED_DISTANCE_M;
+
 /** 이 가게의 현장 인증 대기 시간(초): 보통 ONSITE_MIN_STAY_SEC, 시연용 가게는 5초 */
 const staySecFor = (restaurant: { categoryDetail: string | null } | null) =>
   restaurant?.categoryDetail === DEMO_CATEGORY_DETAIL
@@ -170,13 +182,14 @@ async function completeVerification(
 
 /**
  * 음식 사진을 찍은 곳·시각 (2026-12-10) — 현장 사진은 앱 카메라로 바로 찍은 것만 받는다 (갤러리 업로드 없음).
- * 찍은 순간 내 위치(capture*)가 가게 100m 안이어야 하고, 시각은 지금
+ * 찍은 순간 내 위치(capture*)가 가게 100m(시연용 가게는 1km) 안이어야 하고, 시각은 지금
  */
 function photoPlaceAndTime(
   body: OnSiteBody,
-  restaurant: { lat: Prisma.Decimal; lng: Prisma.Decimal },
+  restaurant: { lat: Prisma.Decimal; lng: Prisma.Decimal; categoryDetail: string | null },
   now: Date,
 ): { lat: number; lng: number; takenAt: Date } {
+  const allowedM = allowedDistanceFor(restaurant);
   if (body.captureLat === undefined || body.captureLng === undefined) {
     throw new AppError(VisitError.CAPTURE_LOCATION_REQUIRED);
   }
@@ -188,11 +201,8 @@ function photoPlaceAndTime(
       restaurant.lng.toNumber(),
     ),
   );
-  if (distanceM > ALLOWED_DISTANCE_M) {
-    throw new AppError(VisitError.PHOTO_TOO_FAR, undefined, {
-      distanceM,
-      allowedM: ALLOWED_DISTANCE_M,
-    });
+  if (distanceM > allowedM) {
+    throw new AppError(VisitError.PHOTO_TOO_FAR, undefined, { distanceM, allowedM });
   }
   return { lat: body.captureLat, lng: body.captureLng, takenAt: now };
 }
@@ -201,14 +211,12 @@ function photoPlaceAndTime(
 export async function checkLocation(userId: bigint, body: LocationCheckBody, now = new Date()) {
   const restaurant = await findOpenRestaurant(body.restaurantId);
   await assertCanVerify(userId, restaurant.id, now);
+  const allowedM = allowedDistanceFor(restaurant);
   const distanceM = Math.round(
     distanceBetween(body.lat, body.lng, restaurant.lat.toNumber(), restaurant.lng.toNumber()),
   );
-  if (distanceM > ALLOWED_DISTANCE_M) {
-    throw new AppError(VisitError.VISIT_TOO_FAR, undefined, {
-      distanceM,
-      allowedM: ALLOWED_DISTANCE_M,
-    });
+  if (distanceM > allowedM) {
+    throw new AppError(VisitError.VISIT_TOO_FAR, undefined, { distanceM, allowedM });
   }
   const visit = await prisma.visit.create({
     data: {
@@ -228,7 +236,7 @@ export async function checkLocation(userId: bigint, body: LocationCheckBody, now
     verificationId: visit.id,
     restaurantId: restaurant.id,
     distanceM,
-    allowedM: ALLOWED_DISTANCE_M,
+    allowedM,
     expiresAt: toKstIso(addSeconds(now, LOCATION_CHECK_TTL_SEC)),
     // 식사 시간: 이 시각부터 음식 사진 인증 (앱은 남은 초로 타이머를 센다)
     ...stayView(now, now, staySecFor(restaurant)),
@@ -803,7 +811,7 @@ export async function getVerification(
       visit.method === 'S'
         ? {
             distanceM: visit.checkinDistanceM,
-            allowedM: ALLOWED_DISTANCE_M,
+            allowedM: allowedDistanceFor(visit.restaurant),
             checkedAt: toKstIsoOrNull(visit.checkinAt),
             ...stayView(visit.checkinAt, now, staySecFor(visit.restaurant)),
           }

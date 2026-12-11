@@ -202,6 +202,32 @@ describe('MAP-01 GET /map/restaurants — 조회·필터', () => {
     expect(res.body.data.items.map((i: { name: string }) => i.name)).toEqual(['카페']);
   });
 
+  it('시연용 가게는 영역 밖이어도 가운데에서 1km 안이면 같이 준다 (isDemo)', async () => {
+    const me = await createMember();
+    // 가운데에서 북쪽 약 500m (영역 밖이 되게 영역을 아주 작게)
+    await createRestaurant({
+      name: '시연',
+      lat: CENTER.lat + 0.0045,
+      lng: CENTER.lng,
+      categoryDetail: 'DEMO 시연용',
+    });
+    await createRestaurant({ name: '보통', lat: CENTER.lat + 0.0045, lng: CENTER.lng });
+    await createRestaurant({
+      name: '먼시연',
+      lat: CENTER.lat + 0.02,
+      lng: CENTER.lng,
+      categoryDetail: 'DEMO 시연용',
+    });
+    const small = {
+      swLat: String(CENTER.lat - 0.0009),
+      swLng: String(CENTER.lng - 0.0011),
+      neLat: String(CENTER.lat + 0.0009),
+      neLng: String(CENTER.lng + 0.0011),
+    };
+    const res = await getMap(me.id, small);
+    expect(res.body.data.items).toEqual([expect.objectContaining({ name: '시연', isDemo: true })]);
+  });
+
   it('300개를 넘으면 가까운 300개만 주고 truncated = true', async () => {
     const me = await createMember();
     const gayang = await region(GAYANG);

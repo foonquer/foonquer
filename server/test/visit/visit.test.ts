@@ -350,6 +350,40 @@ describe('VISIT-01·02 현장 인증', () => {
     }
   });
 
+  it('시연용 가게는 1km 안이면 위치 확인·사진 위치가 통과한다 (실내 GPS 어긋남), 1km 밖은 막는다', async () => {
+    const { me, restaurant, lat, lng } = await setup();
+    await prisma.restaurant.update({
+      where: { id: restaurant.id },
+      data: { categoryDetail: 'DEMO 시연용' },
+    });
+    const far = await request(app)
+      .post('/api/v1/visit-verifications/location-checks')
+      .set('Authorization', bearer(me.id))
+      .send({ restaurantId: Number(restaurant.id), lat: north(lat, 1200), lng });
+    expect(far.body).toMatchObject({ code: 'VISIT_TOO_FAR', data: { allowedM: 1000 } });
+
+    const check = await request(app)
+      .post('/api/v1/visit-verifications/location-checks')
+      .set('Authorization', bearer(me.id))
+      .send({ restaurantId: Number(restaurant.id), lat: north(lat, 600), lng });
+    expect(check.status).toBe(201);
+    expect(check.body.data).toMatchObject({ distanceM: 600, allowedM: 1000 });
+    const id = check.body.data.verificationId as number;
+    await prisma.visit.update({
+      where: { id: BigInt(id) },
+      data: { checkinAt: new Date(Date.now() - 6_000) },
+    });
+    const ok = await request(app)
+      .post(`/api/v1/visit-verifications/${id}/on-site`)
+      .set('Authorization', bearer(me.id))
+      .send({
+        sitePhotoKey: `site/${me.id}/${randomUUID()}.jpg`,
+        captureLat: north(lat, 600),
+        captureLng: lng,
+      });
+    expect(ok.body.data.status).toBe('VERIFIED');
+  });
+
   it('100m 밖이면 422 VISIT_TOO_FAR, 2시간 지나면 409', async () => {
     const { me, restaurant, lat, lng } = await setup();
     const far = await request(app)
