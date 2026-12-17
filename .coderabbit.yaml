@@ -44,7 +44,7 @@ reviews:
         (예: EMAIL_REQUIRED)를 메시지 자리에 넣었는지 확인해 주세요.
     - path: 'server/src/common/**'
       instructions: >
-        세 명이 같이 쓰는 공통 코드입니다. 다른 모듈에 영향을 주는 변경인지, README의 설명과 맞는지
+        세 명이 같이 쓰는 공통 코드입니다. 다른 모듈에 영향을 주는 변경인지, docs/DEVELOPMENT.md의 설명과 맞는지
         확인해 주세요.
     - path: 'server/test/**/*.test.ts'
       instructions: >
@@ -52,7 +52,7 @@ reviews:
         DB에 남는 결과까지 검사하는지 확인해 주세요.
     - path: 'server/prisma/schema.prisma'
       instructions: >
-        ERD(docs)와 같아야 합니다. 스키마를 바꾸면 마이그레이션 파일이 같이 있는지 확인해 주세요.
+        스키마를 바꾸면 마이그레이션 파일이 같이 있는지 확인해 주세요.
     - path: 'web/src/**'
       instructions: >
         React PWA 화면 코드입니다. 서버 호출은 lib/api.ts를 쓰는지 확인해 주세요.
