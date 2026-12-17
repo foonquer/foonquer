@@ -10,7 +10,7 @@ close #
 
 - [ ] 로컬에서 `pnpm -C server test` / `pnpm -C web test` 통과
 - [ ] 스키마를 바꿨다면 `prisma/migrations`를 같이 커밋했다
-- [ ] 새 환경변수가 있다면 `.env.example`과 README에 추가했다
+- [ ] 새 환경변수가 있다면 `.env.example`과 `docs/DEVELOPMENT.md`에 추가했다
 
 ## 스크린샷
 
