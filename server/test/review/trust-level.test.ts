@@ -12,7 +12,9 @@ describe('리뷰어 단계', () => {
     [80, 'FOREST_1'],
     [85, 'FOREST_2'],
     [90, 'FOREST_3'],
-    [99, 'FOREST_3'],
+    [94.9, 'FOREST_3'],
+    [95, 'JUNGLE'],
+    [99, 'JUNGLE'],
   ])('%s° → %s', (temp, level) => {
     expect(trustLevelOf(temp)).toBe(level);
   });

@@ -1,10 +1,12 @@
 // 리뷰어 단계 (신뢰 온도 구간). 온도 숫자는 본인에게만 보여 주고,
 // 다른 사람에게는 잎새(60°) 이상일 때만 단계를 보여 준다 (낮은 온도를 드러내지 않게)
 
-export type TrustLevel = 'SEED' | 'SPROUT' | 'LEAF' | 'TREE' | 'FOREST_1' | 'FOREST_2' | 'FOREST_3';
+export type TrustLevel =
+  'SEED' | 'SPROUT' | 'LEAF' | 'TREE' | 'FOREST_1' | 'FOREST_2' | 'FOREST_3' | 'JUNGLE';
 
 /** 높은 단계부터: 이 온도 이상이면 그 단계 (45° 미만은 씨앗) */
 const LEVEL_FROM: [from: number, level: TrustLevel][] = [
+  [95, 'JUNGLE'],
   [90, 'FOREST_3'],
   [85, 'FOREST_2'],
   [80, 'FOREST_1'],
